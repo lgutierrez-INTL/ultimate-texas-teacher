@@ -259,7 +259,18 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{pad
 .room-chat .paneltitle,.room-coach .paneltitle{margin-bottom:10px}.room-chat form button,.room-row button{padding:9px 12px}
 #messages{height:190px;overflow:auto;overflow-wrap:anywhere;font-size:14px;scrollbar-gutter:stable}
 #messages p{margin:5px 0}#messages b{color:var(--mint)}#room-error:not(:empty){margin:8px 0}
-#room-clock{color:var(--gold);font-weight:700;font-size:17px}.room-coach .lesson{margin-bottom:0}
+#room-clock{color:var(--gold);font-weight:700;font-size:17px;white-space:nowrap;margin-inline:auto}.room-coach .lesson{margin-bottom:0}
+.room-play .stagebar button{height:100%;padding-inline:6px;outline-offset:-3px}
+#score-toggle[aria-expanded=true]{color:var(--gold);box-shadow:inset 0 -2px var(--gold)}
+.room-surface{position:relative}
+#room-scoreboard{position:absolute;inset:0 0 auto auto;width:min(100%,460px);max-height:100%;overflow:auto;overscroll-behavior:contain;
+  background:#111d29;border:1px solid #405064;border-radius:14px;box-shadow:0 12px 35px #000a;padding:0 16px 12px}
+#room-scoreboard table{margin:0 0 10px;table-layout:fixed}
+#room-scoreboard th{position:sticky;top:0;background:#111d29;color:#c4d2df}
+#room-scoreboard th:first-child{width:38%}#room-scoreboard th:last-child{width:36%}
+#room-scoreboard td{overflow-wrap:anywhere;font-weight:600}
+#room-scoreboard .badge{color:var(--gold);background:#392f22;font-size:11px;padding:3px 6px}
+#room-scoreboard small{line-height:1.4}
 .room-report td:first-child{overflow-wrap:anywhere;max-width:130px}.room-report{font-size:clamp(12px,2vw,15px)}
 .room-report th,.room-report td{padding:10px 3px}.room-play{min-width:0}.room-play .turn{margin:14px 0 0;min-height:0}
 .room-play .turn .actions button{min-width:0;flex:auto}
@@ -276,6 +287,10 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{pad
   .room-bets,.room-result{gap:6px}.room-bets button,.room-result .soft{padding:7px 10px;font-size:13px}
   .room-bets .secondary{min-width:0}.room-result small,.room-row small{font-size:11px}.room-result .soft{white-space:normal;max-width:44%}
   .room-result{font-size:13px}.room-report th,.room-report td{padding:9px 2px}
+  .room-play .stagebar button{padding-inline:3px}
+  #room-scoreboard{padding:0 10px 10px}#room-scoreboard table{font-size:13px}
+  #room-scoreboard th,#room-scoreboard td{padding:7px 2px}#room-scoreboard th,#room-scoreboard small{font-size:12px}
+  #room-scoreboard th:first-child{width:40%}#room-scoreboard th:last-child{width:33%}
   .room-stakes .rack{grid-template-columns:repeat(4,1fr);gap:14px 7px}.room-stakes .chipbtn .chip{--coin:44px}.room-stakes .no-trips{width:44px}
   .room-stakes legend{margin-bottom:8px}.room-stakes fieldset{margin-bottom:14px}
 }
@@ -284,6 +299,9 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{pad
   .room-title{display:grid;grid-template-columns:max-content 1fr auto;gap:0 6px;padding:4px 0}
   .room-title h1{grid-column:1/3}.room-title button{grid-column:3;grid-row:1/3}
   .room-title .push{margin-left:0;font-size:11px}
+}
+@media(max-width:389px){
+  .room-play .stagebar svg{display:none}#room-clock{font-size:14px}
 }
 @media(max-height:700px){
   .room-head{height:44px;padding-block:0}.room-head .brand{font-size:18px}
@@ -1069,6 +1087,7 @@ function guide(){
   modal('Cómo jugar',`<p>Práctica individual contra el crupier con una baraja de 52 cartas que se vuelve a mezclar en cada mano. Sin dinero real.</p>
     <h3>Jugar con amigos</h3><p>En <b>En línea</b>, crea una mesa privada y comparte el enlace o código. Elige tus fichas y confirma con <b>Estoy listo</b>. El reparto es automático cuando todos los conectados están listos (mínimo dos). Si llegas a media mano podrás entrar en la siguiente.</p>
     <p><b>Repetir apuesta</b> confirma tu último Ante, Blind y Trips, sin Play. <b>Cambiar</b> quita tu estado de listo y te permite elegir otro importe. No se descuenta nada hasta el reparto.</p>
+    <p>En <b>Marcador</b>, junto a Pagos, puedes comparar los aciertos y la ganancia neta de las manos cerradas. Recargar reinicia solo tu fila y la marca como <b>Recargó</b>. La clasificación final conserva toda la sesión.</p>
     <p>Deciden al mismo tiempo. Al vencer el reloj se aplica Check en preflop y flop, o Fold en river, solo si te toca decidir. Puedes mostrar tus dos cartas en cualquier momento, incluso después de Fold. Vuelven a estar ocultas en la siguiente mano. Conserva la pestaña para reconectar: tras 2 minutos seguidos sin conexión se libera tu asiento.</p>
     <h3>1 · Antes del reparto</h3><p>Selecciona Ante y una ficha. El Blind será igual. Para añadir la apuesta lateral, elige Trips y su importe. Las fichas fijan el monto, no lo suman. Repartir confirma las apuestas.</p>
     <h3>2 · Solo puedes apostar Play una vez</h3>
@@ -1300,6 +1319,7 @@ function command(raw){
 }
 document.addEventListener('click',e=>{
   const btn=e.target.closest('button');
+  if($('room-scoreboard')?.hidden===false&&!e.target.closest('#room-scoreboard,#score-toggle'))setScoreboard(false);
   if(connection&&btn&&e.detail){
     // A second tap on the same spot can land on Play or Show after an automatic deal.
     const prev=connection.tap;
@@ -1312,6 +1332,11 @@ document.addEventListener('click',e=>{
   if(e.target===$('modal')){
     const r=$('modal').getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('modal').close();
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('room-scoreboard')?.hidden===false){
+    setScoreboard(false);$('score-toggle').focus();
   }
 });
 document.addEventListener('change',e=>{if(e.target.id==='street'){street=e.target.value;page=0;render();}});
@@ -1409,9 +1434,39 @@ function updateRoomBet(){
   $('bet-warning').textContent=!connection.live?'Reconectando…':missing>0?`Te faltan ${money(missing)}. Elige menos fichas o recarga.`:'';
   form.querySelector('[type=submit]').disabled=!connection.live||missing>0||!!room.me.bet;
 }
-function roomHand(){
+function setScoreboard(open){
+  $('room-scoreboard').hidden=!open;
+  $('score-toggle').setAttribute('aria-expanded',open);
+  if(open)updateScoreboard();
+}
+function updateScoreboard(){
+  if($('room-scoreboard').hidden)return;
+  const rows=room.scoreboard.map(s=>`<tr>
+    <td>${escapeText(s.name)}${s.id===room.me.id?' <span class="good">· tú</span>':''}${s.refilled?' <span class="badge">Recargó</span>':''}</td>
+    <td>${pct(s.good,s.count)}</td><td class="${tone(s.net)}">${signed(s.net)}</td></tr>`).join('');
+  const body=$('score-rows');
+  if(body.innerHTML!==rows)body.innerHTML=rows;
+}
+function renderRoomHand(){
   const h=room.hand,{me}=room,own=room.seats.find(s=>s.id===me.id).hand;
   const x=me.result,done=h?.stage===3,best=x?bestFive(own.cards.concat(h.board)):[];
+  if(!$('room-arena')){
+    $('room-game').innerHTML=`<section class="table-panel"><div class="stagebar">
+      <span class="serial" id="room-serial"></span><span id="room-clock" role="timer"></span>
+      ${idButton('room-score',icon('stats',16)+' Marcador','quiet','id="score-toggle" aria-controls="room-scoreboard" aria-expanded="false"')}
+      ${idButton('payout',icon('list',16)+' Pagos','quiet')}</div>
+      <div class="room-surface"><div class="room-arena" id="room-arena"></div>
+        <section id="room-scoreboard" aria-labelledby="score-toggle" tabindex="0" hidden>
+          <table aria-label="Marcador de manos cerradas"><thead><tr><th scope="col">Nombre</th><th scope="col">% de aciertos</th><th scope="col">Ganancia neta (MXN)</th></tr></thead>
+          <tbody id="score-rows" aria-live="polite"></tbody></table>
+          <small>Aciertos por decisión en manos cerradas. Cada recarga reinicia tu fila, no tu total de sesión.</small>
+        </section></div>
+      <div id="room-actions"></div></section>
+      <div class="bottomline"><small>Solo fichas ficticias · MXN</small><b id="room-net"></b></div>`;
+  }
+  $('room-serial').textContent=`#${pad(room.round||1)} · ${!h?'Apuestas':done?'Cierre':stages[h.stage]}`;
+  $('room-net').textContent='Neto de sesión '+signed(me.net);
+  updateScoreboard();
   const dealer=done?h.dealer.map(c=>face(c)).join(''):back+back;
   const board=h?`<div class="board">${Array.from({length:5},(_,i)=>i<h.board.length?face(h.board[i],best.includes(h.board[i])?'lit':''):`<div class="empty-card">${spade}</div>`).join('')}</div>`:
     `<div class="arena-intro"><h2>${room.seats.length===1?'Invita a tus amigos':'Preparen sus apuestas'}</h2><small>${room.seats.length===1?'Comparte el enlace o el código de la mesa.':'Cada quien juega contra el crupier.'}</small></div>`;
@@ -1422,12 +1477,10 @@ function roomHand(){
     <details><summary>${handName(own.cards.concat(h.board))} · Desglose</summary>Crupier: ${handName(h.dealer.concat(h.board))}<br>Ante ${signed(x.ante)} · Blind ${signed(x.blind)} · Play ${signed(x.mainPlay)} · Trips ${signed(x.trips)}</details>`:
     `<b>${handName(own.cards.concat(h.board))}</b><small>Ante y Blind ${money(own.ante)} c/u${own.trips?' · Trips '+money(own.trips):''}</small>`}</div>
     ${own.shown?'<small class="good">Cartas visibles</small>':idButton('room-show','Mostrar mis dos cartas','soft','title="Visibles para todos hasta la próxima mano"')}</div>`:'';
-  return `<section class="table-panel"><div class="stagebar"><span class="serial">#${pad(room.round||1)} · ${!h?'Apuestas':done?'Cierre':stages[h.stage]}</span>
-    <span id="room-clock" role="timer"></span>${idButton('payout',icon('list',16)+' Pagos','quiet')}</div>
-    <div class="room-arena"><div class="rim"><div class="felt"><div class="trim"></div></div></div>
-      <div class="dealer-zone"><div class="seat-label">Crupier</div><div class="pair">${dealer}</div></div>
-      ${board}${roomSeats(best)}</div>
-    ${decision}${result}${!h||done?roomBets():''}</section>`;
+  $('room-arena').innerHTML=`<div class="rim"><div class="felt"><div class="trim"></div></div></div>
+    <div class="dealer-zone"><div class="seat-label">Crupier</div><div class="pair">${dealer}</div></div>
+    ${board}${roomSeats(best)}`;
+  $('room-actions').innerHTML=decision+result+(!h||done?roomBets():'');
 }
 function roomCoach(){
   const {me}=room,prev=me.steps?.at(-1);
@@ -1442,15 +1495,16 @@ function roomRanking(){
     <thead><tr><th>Jugador</th><th>Precisión</th><th>Manos</th><th>Neto MXN</th></tr></thead>
     <tbody>${room.ranking.map((s,i)=>`<tr><td>${i+1}. ${escapeText(s.name)}${s.id===room.me.id?' · tú':room.seats.some(a=>a.id===s.id)?'':` · salió (#${s.id})`}</td>
       <td>${pct(s.good,s.count)}<small>${s.good}/${s.count}</small></td><td>${s.hands}</td><td class="${tone(s.net)}">${signed(s.net)}</td></tr>`).join('')}</tbody>
-    </table><p>Gana la mayor precisión estratégica. En empate cuentan más decisiones y después el orden de llegada. Las recargas no son ganancias.</p>
+    </table><p>Se cuentan todas las manos de la sesión, incluso las anteriores a una recarga. Gana la mayor precisión estratégica. En empate cuentan más decisiones y después el orden de llegada. Las recargas no son ganancias.</p>
     ${idButton('room-leave','Volver a individual','primary space')}</section>`;
 }
 function tickRoom(){
   const clock=$('room-clock');
-  if(clock&&room?.hand?.deadline){
-    const left=Math.max(0,Math.ceil((room.hand.deadline-Date.now()-connection.offset)/1000));
-    clock.textContent=left+' s';
-    clock.classList.toggle('bad',left<=5);
+  if(clock){
+    const deadline=room.hand?.deadline;
+    const left=deadline?Math.max(0,Math.ceil((deadline-Date.now()-connection.offset)/1000)):null;
+    clock.textContent=left===null?'':left+' s';
+    clock.classList.toggle('bad',left!==null&&left<=5);
   }
 }
 function renderRoom(){
@@ -1474,8 +1528,8 @@ function renderRoom(){
   $('room-title').innerHTML=`<h1>Mesa <code>${room.code}</code></h1>
     ${room.closed?'':idButton('room-copy','Copiar enlace','secondary')}<small>${room.seats.length}/6 · ${room.seconds} s por etapa</small>
     <span class="push ${connection.live?'good':'bad'}" role="status">${connection.live?room.closed?'Sesión terminada':'En línea':'Reconectando…'}</span>`;
-  $('room-game').innerHTML=room.closed?roomRanking():
-    `${roomHand()}<div class="bottomline"><small>Solo fichas ficticias · MXN</small><b>Neto de juego ${signed(room.me.net)}</b></div>`;
+  if(room.closed)$('room-game').innerHTML=roomRanking();
+  else renderRoomHand();
   $('room-coach').hidden=room.closed;
   $('room-coach').innerHTML=room.closed?'':roomCoach();
   const log=$('messages'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<24;
@@ -1567,6 +1621,7 @@ function openRoom(c){
     const dealt=room&&data.round>room.round&&data.me.pending;
     const gone=room?.seats.filter(s=>!data.seats.some(a=>a.id===s.id));
     if(dealt||data.closed&&!room?.closed)$('modal').close();
+    if(room&&data.me.pending&&(dealt||data.hand.stage!==room.hand?.stage))setScoreboard(false);
     c.live=true;c.delay=700;c.offset=data.now-Date.now();room=data;
     render();
     if(gone?.length)flash(`Se liberó el lugar de ${gone.map(s=>s.name).join(', ')} tras 2 minutos sin conexión.`);
@@ -1599,8 +1654,10 @@ function roomCommand(key,n){
       else manual();
       break;
     }
+    case 'room-score':setScoreboard($('room-scoreboard').hidden);break;
     case 'room-refill':
-      modal('Recargar en línea',`<p>Agrega fichas solo a tu asiento. No aumentan tu neto ni tu saldo individual. El reloj sigue corriendo.</p>
+      modal('Recargar en línea',`<p><b>Se reinicia solo tu fila del marcador.</b> Verás la marca <b>Recargó</b>, $0 de ganancia y «—» en aciertos. Si estás jugando, esta mano contará al cerrarse.</p>
+        <p>Las fichas se suman a tu saldo en línea, no a tu ganancia. Tu neto de sesión y la clasificación final se conservan. El reloj sigue corriendo.</p>
         <form id="room-funds"><label>Pesos ficticios MXN<input type="number" name="amount" min="1" max="${MAX_BANK}" value="${DEFAULT_BANK}" required></label>
         <button class="primary full">Recargar</button></form>`);break;
     case 'room-finish':

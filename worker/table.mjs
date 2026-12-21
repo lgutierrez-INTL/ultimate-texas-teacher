@@ -181,6 +181,8 @@ export function command(t, id, msg, online, now) {
       'Recarga no válida o ya aplicada.');
       s.funds += msg.amount;
       s.refills++;
+      // Only settled hands are in these totals, so an open hand still counts in full.
+      s.scoreStart = { good: s.good, count: s.count, net: s.net };
       break;
     case 'show':
       requireMove(p, 'No participas en esta mano.');
@@ -223,10 +225,21 @@ export function command(t, id, msg, online, now) {
   }
 }
 
+const precision = s => s.count ? s.good / s.count : -1;
+const byPrecision = (a, b) => precision(b) - precision(a) || b.count - a.count || a.id - b.id;
+
+function scoreboard(t) {
+  return t.seats.map(({ id, name, good, count, net, refills, scoreStart }) => ({
+    id, name, refilled: refills > 0,
+    good: good - (scoreStart?.good ?? 0),
+    count: count - (scoreStart?.count ?? 0),
+    net: net - (scoreStart?.net ?? 0)
+  })).sort(byPrecision);
+}
+
 function ranking(t) {
-  const precision = s => s.count ? s.good / s.count : -1;
   return t.seats.concat(t.departed ?? []).map(({ id, name, good, count, hands, net }) => ({ id, name, good, count, hands, net }))
-    .sort((a, b) => precision(b) - precision(a) || b.count - a.count || a.id - b.id);
+    .sort(byPrecision);
 }
 
 // Allowlist the wire format. Never serialize the stored table, even for the host.
@@ -247,6 +260,7 @@ export function snapshot(t, id, online, now) {
   return {
     type: 'state', code: t.code, seconds: t.seconds, now, host: host(t, online),
     round: t.round, closed: t.closed, me, chat: t.chat,
+    scoreboard: t.closed ? undefined : scoreboard(t),
     ranking: t.closed ? ranking(t) : undefined,
     hand: h && {
       stage: h.stage, deadline: h.deadline,

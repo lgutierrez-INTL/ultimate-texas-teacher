@@ -115,7 +115,7 @@ export class Table extends DurableObject {
           } else {
             if (!t || !clients.has(ws)) throw new TableError('Asiento no disponible.');
             command(t, info.id, msg, new Set(clients.values()), now);
-            privateUpdate = !timedOut && !membershipChanged && ['coach', 'hint', 'refill'].includes(msg.type);
+            privateUpdate = !timedOut && !membershipChanged && ['coach', 'hint'].includes(msg.type);
           }
           changed = notify = true;
         } catch (err) {

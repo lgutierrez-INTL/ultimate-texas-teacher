@@ -88,6 +88,38 @@ test('reconectar con una apuesta confirmada completa el mínimo sin un segundo c
   assert.deepEqual(resumed.state.seats[0].hand.cards, back.state.seats[0].hand.cards);
 });
 
+test('el marcador se actualiza en otros sockets sin enviar saldo, recargas, naipes ni pistas privadas', async t => {
+  const a = await client(t, 'Ana');
+  const b = await client(t, 'Beto', a.state.code);
+  await a.wait(s => s.seats.length === 2);
+  await a.send('ready', { ante: 10, trips: 0 });
+  await b.wait(s => s.seats[0].ready);
+  await b.send('ready', { ante: 25, trips: 0 });
+  await a.wait(s => s.round === 1);
+  await a.send('hint');
+  const before = b.state;
+  await a.send('refill', { seq: 0, amount: 87654 });
+  const after = await b.wait(s => s.scoreboard[0].refilled);
+  assert.deepEqual(after, { ...before, now: after.now, scoreboard: [
+    { id: 1, name: 'Ana', good: 0, count: 0, net: 0, refilled: true }, before.scoreboard[1]
+  ] });
+  assert.ok(a.state.me.hint);
+  assert.equal(a.state.me.funds, 88634);
+  await a.send('act', { a: 4 });
+  await b.wait(s => !s.seats[0].hand.pending);
+  await b.send('act', { a: 4 });
+  await a.wait(s => s.hand.stage === 3);
+  const scores = b.state.scoreboard;
+  assert.deepEqual(a.state.scoreboard, scores);
+  assert.equal(scores.find(s => s.id === 1).net, a.state.me.result.net);
+  await a.send('refill', { seq: 0, amount: 87654 }, true);
+  a.ws.close();
+  await b.wait(s => !s.seats[0].online);
+  const back = await client(t, 'Ana', b.state.code, a.secret);
+  assert.deepEqual(back.state.scoreboard, scores);
+  assert.equal(back.state.me.refills, 1);
+});
+
 test('seis clientes: identidad, privacidad del protocolo, reingreso, chat y cierre', { timeout: 30000 }, async t => {
   const a = await client(t, 'A');
   const { code } = a.state;
@@ -256,6 +288,8 @@ test('alarma sin actividad: libera una plaza a los 120 s y conserva jugadores, c
   const released = await b.wait(s => s.seats.length === 5, 125000);
   assert.ok(released.now - out.now >= 120000);
   assert.deepEqual(released.seats.map(s => s.id), [2,3,4,5,6]);
+  assert.equal(released.scoreboard.length, 5);
+  assert.ok(!released.scoreboard.some(s => s.id === 1));
   assert.ok(released.seats.every(s => s.online));
   assert.equal(released.chat[0].name, 'Ana');
   assert.equal(released.host, 2);
@@ -266,6 +300,9 @@ test('alarma sin actividad: libera una plaza a los 120 s y conserva jugadores, c
   assert.equal(fresh.state.me.lastBet, null);
   assert.equal(fresh.state.me.result, undefined);
   assert.equal(fresh.state.seats.length, 6);
+  assert.deepEqual(fresh.state.scoreboard.at(-1), {
+    id: 7, name: 'Ana', good: 0, count: 0, net: 0, refilled: false
+  });
   assert.ok(fresh.state.seats.every(s => !s.hand?.cards));
   await b.wait(s => s.seats.length === 6);
   await fresh.send('chat', { text: 'Entré de nuevo' });

@@ -50,6 +50,10 @@ test('mesas anteriores: cada desconexión continua reserva exactamente 120 segun
   assert.equal(view(next).seats.length, 6);
   assert.equal(view(next).me.funds, 1000);
   assert.equal(view(next).me.bet, null);
+  assert.equal(view(next).scoreboard.length, 6);
+  assert.deepEqual(view(next).scoreboard.at(-1), {
+    id: 7, name: 'Jugador 6', refilled: false, good: 0, count: 0, net: 0
+  });
   assert.equal(view(next).chat[0].name, 'Jugador 6');
   assert.equal(view(next).chat[0].id, 6);
   send(1, 'finish');
@@ -87,6 +91,8 @@ test('la plaza se reutiliza durante la mano, pero el reloj y el pago pertenecen 
   assert.equal(view(id).me.funds, 1000);
   assert.equal(view(id).me.net, 0);
   assert.equal(view(id).me.result, undefined);
+  assert.deepEqual(view(id).scoreboard.map(s => s.id), [2, 4]);
+  assert.equal(view(id).scoreboard[1].refilled, false);
   send(id, 'ready', { ante: 10, trips: 0 });
   send(2, 'repeat');
   assert.equal(t.round, 2);
@@ -176,6 +182,61 @@ test('una apuesta sin fondos no altera la decisión ni el reloj y se puede recar
   assert.equal(view(1).me.funds, 0);
   assert.equal(view(1).hand.deadline, before.hand.deadline);
   assert.equal(view(2).me.funds, 980);
+});
+
+test('el marcador usa decisiones de manos cerradas y reinicia solo al aceptar la recarga', () => {
+  const { t, view, send, deal } = fixture();
+  const row = id => view(2).scoreboard.find(s => s.id === id);
+  const zero = { id: 1, name: 'Jugador 1', good: 0, count: 0, net: 0, refilled: true };
+  deal();
+  expire(t, 40000);
+  const first = row(1), other = row(2);
+  assert.equal(first.count, 3);
+  assert.equal(first.net, view(1).me.result.net);
+  assert.equal(first.refilled, false);
+  deal();
+  send(1, 'act', { a: 0 });
+  send(2, 'act', { a: 4 });
+  assert.deepEqual(row(1), first);
+  assert.throws(() => send(1, 'refill', { seq: 0, amount: 0 }), TableError);
+  assert.deepEqual(row(1), first);
+  send(1, 'refill', { seq: 0, amount: 250 });
+  assert.deepEqual(row(1), zero);
+  assert.deepEqual(row(2), other);
+  assert.equal(view(1).me.net, first.net);
+  assert.equal(enter(t, 'key1', { resume: true }), 1);
+  assert.deepEqual(view(1).scoreboard, [other, zero]);
+  send(1, 'act', { a: 2 });
+  const good = view(1).me.steps.filter(step => plays[step.action] === step.a).length;
+  const second = { ...zero, count: 2, good, net: view(1).me.result.net };
+  assert.deepEqual(row(1), second);
+  assert.equal(view(1).me.net, first.net + second.net);
+  assert.throws(() => send(1, 'refill', { seq: 0, amount: 250 }), TableError);
+  assert.throws(() => send(1, 'refill', { seq: 1, amount: -1 }), TableError);
+  assert.deepEqual(row(1), second);
+  assert.equal(expire(t, 50000), false);
+  const before = row(2);
+  send(1, 'refill', { seq: 1, amount: 100 });
+  assert.deepEqual(view(2).scoreboard, [before, zero]);
+  send(1, 'finish');
+  assert.equal(view(1).scoreboard, undefined);
+  assert.deepEqual(view(2).ranking.find(s => s.id === 1), {
+    id: 1, name: first.name, hands: 2, count: 5, good: first.good + second.good, net: first.net + second.net
+  });
+});
+
+test('mesas sin línea base: conserva totales y ordena por precisión, decisiones y llegada', () => {
+  const { t, view, send } = fixture(5);
+  Object.assign(t.seats[0], { count: 2, good: 1, net: 20, refills: 2 });
+  Object.assign(t.seats[1], { count: 4, good: 2, net: -50 });
+  Object.assign(t.seats[2], { count: 1, good: 1, net: -100 });
+  Object.assign(t.seats[3], { count: 2, good: 1, net: 300 });
+  const scores = view(5).scoreboard;
+  assert.deepEqual(scores.map(s => s.id), [3, 2, 1, 4, 5]);
+  assert.deepEqual(scores[2], { id: 1, name: 'Jugador 1', count: 2, good: 1, net: 20, refilled: true });
+  send(1, 'refill', { amount: 500, seq: 2 });
+  assert.deepEqual(view(5).scoreboard.map(s => s.id), [3, 2, 4, 1, 5]);
+  assert.equal(view(1).me.net, 20);
 });
 
 test('solo inicia al último listo; cambiar, repetir y recibir mensajes duplicados no cobra de más', () => {

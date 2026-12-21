@@ -245,6 +245,73 @@ test('saldo insuficiente al repetir y doble toque del último listo sin Play inv
   assert.equal(await a.locator('.turn .actions button').count(), 3);
 });
 
+test('marcador en vivo: una recarga cambia solo una fila y no la clasificación final', async t => {
+  const page = await pages(t), a = await page(1280), b = await page(360);
+  await a.goto(base);
+  await click(a, 'tab:amigos');
+  await a.fill('#room-create [name=player]', 'Ana <b>');
+  await a.fill('#room-create [name=seconds]', '120');
+  await a.click('#room-create button');
+  await a.waitForSelector('#room-bets');
+  await b.goto(a.url());
+  await b.fill('#room-join [name=player]', 'Beto');
+  await b.click('#room-join button');
+  await chooseBet(a, 25);
+  await chooseBet(b, 10);
+  const row = (p, name) => p.locator('#score-rows tr').filter({ hasText: name }).locator('td');
+  await click(b, 'room-score');
+  assert.deepEqual(await b.locator('#room-scoreboard th').allTextContents(), ['Nombre','% de aciertos','Ganancia neta (MXN)']);
+  assert.deepEqual(await row(b, 'Ana').allTextContents(), ['Ana <b>', '—', '$0']);
+  assert.equal(await b.locator('#score-rows b').count(), 0);
+  assert.match(await b.innerText('#room-clock'), /^\d+ s$/);
+  await click(b, 'payout');
+  await b.getByRole('dialog', { name: 'Tabla de pagos' }).waitFor();
+  assert.equal(await b.isVisible('#room-scoreboard'), false);
+  await b.keyboard.press('Escape');
+  await click(b, 'room-act:4');
+  await b.locator('#score-toggle').press('Enter');
+  await click(a, 'room-act:0');
+  await a.waitForSelector('.board .face');
+  await a.getByRole('button', { name: /Check/ }).press('Enter');
+  await click(a, 'room-act:-1');
+  await b.waitForSelector('#score-rows td:has-text("-$50")');
+  assert.equal(await b.innerText('#room-clock'), '');
+  const beto = await row(b, 'Beto').allTextContents();
+  const ana = await row(b, 'Ana').allTextContents();
+  assert.match(ana[1], /%$/);
+  await click(a, 'room-refill');
+  assert.match(await a.innerText('#modal'), /solo tu fila.*Recargó/);
+  await a.keyboard.press('Escape');
+  assert.deepEqual(await row(b, 'Ana').allTextContents(), ana);
+  await a.locator('[data-cmd="room-refill"]').press('Enter');
+  await a.fill('#room-funds input', '500');
+  await a.click('#room-funds button');
+  await b.waitForSelector('#score-rows .badge');
+  assert.deepEqual(await row(b, 'Ana').allTextContents(), ['Ana <b> Recargó', '—', '$0']);
+  assert.deepEqual(await row(b, 'Beto').allTextContents(), beto);
+  assert.equal(await a.innerText('#room-net'), 'Neto de sesión -$50');
+  await a.reload();
+  await click(a, 'room-score');
+  await a.waitForSelector('#score-rows .badge');
+  await click(a, 'room-repeat');
+  await click(b, 'room-repeat');
+  await click(b, 'room-act:4');
+  await click(b, 'room-score');
+  await click(a, 'room-act:4');
+  await b.waitForSelector('#score-rows tr:has-text("Ana") td:nth-child(2):has-text("%")');
+  assert.equal(await b.isVisible('#score-rows .badge'), true);
+  assert.equal(await row(b, 'Ana').last().innerText(), await a.evaluate(() => signed(room.me.result.net)));
+  await b.keyboard.press('Escape');
+  assert.equal(await b.getAttribute('#score-toggle', 'aria-expanded'), 'false');
+  const net = await a.evaluate(() => signed(room.me.net));
+  await click(a, 'room-finish');
+  await click(a, 'room-end');
+  await b.waitForSelector('.room-report');
+  const final = await b.locator('.room-report tr').filter({ hasText: 'Ana' }).locator('td').allTextContents();
+  assert.match(final[1], /\/4$/);
+  assert.deepEqual(final.slice(2), ['2', net]);
+});
+
 test('la pestaña con reserva vencida puede volver como jugador nuevo sin reintentos', async t => {
   const page = await pages(t), a = await page(390), b = await page(1280);
   await a.goto(base);
@@ -326,6 +393,20 @@ test('seis puestos y nombres largos sin cruces de naipes, placas, crupier o cont
     }
   }
   await checkSizes();
+  await click(a, 'room-score');
+  for (const [width,height] of [[320,568],[390,844],[1280,720]]) {
+    await a.setViewportSize({width,height});
+    await fit(a);
+    assert.equal(await a.locator('#score-rows tr').count(), 6);
+    assert.ok(await a.evaluate(() => {
+      const panel = document.getElementById('room-scoreboard');
+      const bounds = panel.getBoundingClientRect();
+      return panel.scrollWidth === panel.clientWidth && bounds.top >= document.querySelector('.stagebar').getBoundingClientRect().bottom &&
+        bounds.bottom <= document.querySelector('.turn').getBoundingClientRect().top &&
+        [...document.querySelectorAll('.stagebar > *')].every(el => el.offsetHeight <= el.parentElement.clientHeight);
+    }));
+  }
+  await a.keyboard.press('Escape');
   await Promise.all(seated.map(p => click(p, 'room-act:2')));
   await a.waitForSelector('[data-cmd="room-repeat"]');
   await checkSizes();
