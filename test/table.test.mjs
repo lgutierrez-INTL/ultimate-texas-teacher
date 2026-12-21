@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newTable, enter, command, expire, snapshot, TableError } from '../worker/table.mjs';
+import { newTable, enter, command, dealIfReady, expire, snapshot, TableError } from '../worker/table.mjs';
 import { advancedDecision, plays, settle } from '../worker/rules.generated.mjs';
 
 function fixture(n = 2) {
@@ -13,7 +13,6 @@ function fixture(n = 2) {
   const view = id => JSON.parse(JSON.stringify(snapshot(t, id, online, 1000)));
   function deal() {
     for (const id of online) send(id, 'ready', { ante: 25, trips: 10 });
-    send(1, 'deal');
   }
   return { t, online, add, send, view, deal };
 }
@@ -21,7 +20,9 @@ function fixture(n = 2) {
 test('apuestas, autoridad, capacidad, pagos y protección contra mensajes atrasados', () => {
   const { t, online, add, send, view, deal } = fixture(1);
   for (const x of [0, 4, 181, 5.2, '30']) assert.throws(() => newTable('ABC', x), TableError);
-  assert.throws(() => deal(), TableError);
+  deal();
+  assert.equal(t.hand, null);
+  send(1, 'unready');
   for (let i = 2; i <= 6; i++) add(i);
   assert.throws(() => add(7), TableError);
   assert.throws(() => send(2, 'deal'), TableError);
@@ -77,7 +78,6 @@ test('una apuesta sin fondos no altera la decisión ni el reloj y se puede recar
   const { send, view } = fixture();
   send(1, 'ready', { ante: 500, trips: 0 });
   send(2, 'ready', { ante: 10, trips: 0 });
-  send(1, 'deal');
   const before = view(1);
   assert.throws(() => send(1, 'act', { a: 4 }), TableError);
   assert.deepEqual(view(1), before);
@@ -86,6 +86,60 @@ test('una apuesta sin fondos no altera la decisión ni el reloj y se puede recar
   assert.equal(view(1).me.funds, 0);
   assert.equal(view(1).hand.deadline, before.hand.deadline);
   assert.equal(view(2).me.funds, 980);
+});
+
+test('solo inicia al último listo; cambiar, repetir y recibir mensajes duplicados no cobra de más', () => {
+  const { t, online, send, view } = fixture(3);
+  assert.throws(() => send(1, 'repeat'), TableError);
+  send(1, 'ready', { ante: 100, trips: 0 });
+  send(2, 'ready', { ante: 25, trips: 10 });
+  assert.throws(() => send(1, 'deal'), TableError);
+  assert.equal(t.hand, null);
+  send(1, 'unready');
+  send(3, 'ready', { ante: 50, trips: 0 });
+  assert.equal(view(1).me.bet, null);
+  assert.equal(view(2).me.funds, 1000);
+  send(1, 'ready', { ante: 10, trips: 0 });
+  assert.equal(t.round, 1);
+  assert.equal(view(1).me.funds, 980);
+  assert.equal(view(2).me.funds, 940);
+  for (const id of online) send(id, 'act', { a: 4 });
+  const before = view(2).me.funds;
+  assert.throws(() => send(2, 'repeat', { stage: 0 }), TableError);
+  delete t.seats[1].lastBet;
+  assert.deepEqual(view(2).me.lastBet, { ante: 25, trips: 10 });
+  send(2, 'repeat', { ante: 500, trips: 0 });
+  assert.throws(() => send(2, 'repeat'), TableError);
+  assert.equal(view(2).me.funds, before);
+  send(1, 'repeat');
+  online.delete(3);
+  assert.equal(dealIfReady(t, online, 5000), true);
+  assert.equal(dealIfReady(t, online, 5000), false);
+  assert.equal(t.round, 2);
+  assert.equal(view(2).me.funds, before - 60);
+  assert.equal(t.hand.players.length, 2);
+  assert.throws(() => send(1, 'repeat', { round: 1 }), TableError);
+  assert.throws(() => send(2, 'ready', { round: 1, ante: 10, trips: 0 }), TableError);
+  expire(t, 40000);
+  assert.throws(() => send(1, 'repeat', { round: 1 }), TableError);
+  assert.equal(view(1).me.bet, null);
+  assert.equal(view(2).me.funds, before + view(2).me.result.net);
+});
+
+test('no queda listo al repetir sin saldo y se conserva la última apuesta si se salta una mano', () => {
+  const { t, online, send, view } = fixture(3);
+  send(1, 'ready', { ante: 500, trips: 0 });
+  for (const id of [2, 3]) send(id, 'ready', { ante: 10, trips: 0 });
+  expire(t, 40000);
+  assert.throws(() => send(1, 'repeat'), TableError);
+  assert.equal(view(1).me.bet, null);
+  assert.equal(view(1).me.funds, 0);
+  online.delete(1);
+  for (const id of [2, 3]) send(id, 'repeat');
+  online.add(1);
+  assert.equal(view(1).me.pending, false);
+  assert.deepEqual(view(1).me.lastBet, { ante: 500, trips: 0 });
+  assert.equal(view(1).me.funds, 0);
 });
 
 test('pistas, cartas y pagos privados; revelar después de Fold y clasificación sin recargas', () => {

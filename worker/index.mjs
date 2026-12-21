@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { command, enter, expire, newTable, snapshot, TableError } from './table.mjs';
+import { command, dealIfReady, enter, expire, newTable, snapshot, TableError } from './table.mjs';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const lifetime = 24 * 60 * 60 * 1000;
@@ -88,7 +88,8 @@ export class Table extends DurableObject {
         return;
       }
       const timedOut = t && expire(t, now);
-      let changed = timedOut, notify = timedOut || (ws && raw === undefined), privateUpdate = false;
+      let membershipChanged = ws && raw === undefined;
+      let changed = timedOut, notify = timedOut || membershipChanged, privateUpdate = false;
       if (ws && raw !== undefined && ws.readyState === WebSocket.OPEN) {
         try {
           const msg = parse(raw);
@@ -109,6 +110,7 @@ export class Table extends DurableObject {
             }
             ws.serializeAttachment({ id });
             clients.set(ws, id);
+            membershipChanged = true;
           } else {
             if (!t || !clients.has(ws)) throw new TableError('Asiento no disponible.');
             command(t, info.id, msg, new Set(clients.values()), now);
@@ -122,6 +124,7 @@ export class Table extends DurableObject {
         }
       }
       if (t) {
+        if (membershipChanged && dealIfReady(t, new Set(clients.values()), now)) changed = notify = true;
         if (changed && !t.closed) t.expires = now + lifetime;
         next = Math.min(next, t.hand?.deadline ?? t.expires);
       }

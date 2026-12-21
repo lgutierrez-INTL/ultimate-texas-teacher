@@ -42,6 +42,52 @@ test('el Worker rechaza otros orígenes', async () => {
   assert.match(err.message, /403/);
 });
 
+test('tres conectados: el anfitrión no puede saltarse al tercero y su salida activa un solo reparto', async t => {
+  const a = await client(t, 'Ana');
+  const b = await client(t, 'Beto', a.state.code);
+  const c = await client(t, 'Caro', a.state.code);
+  await Promise.all([a,b].map(p => p.wait(s => s.seats.length === 3)));
+  await a.send('ready', { ante: 25, trips: 10 });
+  await b.wait(s => s.seats[0].ready);
+  await b.send('ready', { ante: 50, trips: 0 });
+  await a.wait(s => s.seats[1].ready);
+  await a.send('deal', {}, true);
+  assert.equal(a.state.hand, null);
+  assert.equal(a.state.me.funds, 1000);
+  c.ws.close();
+  await Promise.all([a,b].map(p => p.wait(s => s.round === 1)));
+  assert.equal(a.state.me.funds, 940);
+  assert.equal(b.state.me.funds, 900);
+  const re = await client(t, 'Caro', a.state.code, c.secret);
+  assert.equal(re.state.me.funds, 1000);
+  assert.ok(!re.state.seats[2].hand);
+  assert.ok(!re.state.seats[0].hand.cards);
+  await a.wait(s => s.seats[2].online);
+  await a.send('ready', { ante: 25, trips: 10, round: 0 }, true);
+  assert.equal(a.state.me.funds, 940);
+});
+
+test('reconectar con una apuesta confirmada completa el mínimo sin un segundo cargo', async t => {
+  const a = await client(t, 'Ana');
+  const { code } = a.state;
+  await a.send('ready', { ante: 25, trips: 10 });
+  const b = await client(t, 'Beto', code);
+  a.ws.close();
+  await b.wait(s => !s.seats[0].online);
+  await b.send('ready', { ante: 50, trips: 0 });
+  assert.equal(b.state.hand, null);
+  assert.equal(b.state.me.funds, 1000);
+  const back = await client(t, 'Ana', code, a.secret);
+  await b.wait(s => s.round === 1);
+  assert.equal(back.state.round, 1);
+  assert.equal(back.state.me.funds, 940);
+  assert.equal(b.state.me.funds, 900);
+  assert.equal(back.state.seats[1].hand.cards, undefined);
+  const resumed = await client(t, 'Ana', code, a.secret);
+  assert.equal(resumed.state.me.funds, 940);
+  assert.deepEqual(resumed.state.seats[0].hand.cards, back.state.seats[0].hand.cards);
+});
+
 test('seis clientes: identidad, privacidad del protocolo, reingreso, chat y cierre', { timeout: 30000 }, async t => {
   const a = await client(t, 'A');
   const { code } = a.state;
@@ -51,9 +97,7 @@ test('seis clientes: identidad, privacidad del protocolo, reingreso, chat y cier
   const b = await client(t, 'B', code);
   await a.wait(s => s.seats.length === 2);
   await b.send('ready', { ante: 50, trips: 0 });
-  await a.wait(s => s.seats[1].ready);
-  await b.send('deal', {}, true);
-  await a.send('deal');
+  await a.wait(s => s.round === 1);
   await b.wait(s => s.round === 1);
   const cards = a.state.seats[0].hand.cards, other = b.state.seats[1].hand.cards;
   assert.equal(new Set([...cards, ...other]).size, 4);
@@ -123,8 +167,6 @@ test('seis clientes: identidad, privacidad del protocolo, reingreso, chat y cier
   await assert.rejects(client(t, 'G', code), /4003/);
   await Promise.all(all.map(p => p.wait(s => s.seats.length === 6)));
   await Promise.all(all.map(p => p.send('ready', { ante: 10, trips: 0 })));
-  await re.wait(s => s.seats.every(x => x.ready));
-  await re.send('deal');
   await Promise.all(all.map(p => p.wait(s => s.round === 2)));
   const holes = all.flatMap(p => {
     assert.ok(p.state.me.pending);
@@ -156,8 +198,7 @@ test('alarmas reales: Check, Check, Fold incluso sin actividad; Play no vuelve a
   await a.send('ready', { ante: 10, trips: 0 });
   await b.wait(s => s.seats[0].ready);
   await b.send('ready', { ante: 10, trips: 0 });
-  await a.wait(s => s.seats[1].ready);
-  await a.send('deal');
+  await a.wait(s => s.round === 1);
   await a.send('act', { a: 4 });
   for (const stage of [1, 2, 3]) {
     await b.wait(s => s.hand?.stage === stage);
@@ -180,8 +221,7 @@ test('sin sockets abiertos, la mesa conserva la mano y no reinicia el plazo al v
   await a.send('ready', { ante: 25, trips: 0 });
   await b.wait(s => s.seats[0].ready);
   await b.send('ready', { ante: 25, trips: 0 });
-  await a.wait(s => s.seats[1].ready);
-  const start = await a.send('deal');
+  const start = await a.wait(s => s.round === 1);
   await b.wait(s => s.round === 1);
   a.ws.terminate();
   b.ws.terminate();

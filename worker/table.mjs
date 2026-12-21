@@ -39,21 +39,37 @@ export function enter(t, key, hello) {
 const host = (t, online) => t.seats.find(s => online.has(s.id))?.id;
 const pending = (h, p) => h.stage < 3 && p.play === null && p.steps.length === h.stage;
 
-function deal(t, online, now) {
-  const ready = t.seats.filter(s => s.bet && online.has(s.id));
-  requireMove(ready.length >= 2, 'Se necesitan al menos dos jugadores conectados y listos.');
-  const deck = drawCards(ready.length * 2 + 7);
-  const players = ready.map(s => {
+// Tables created before lastBet was stored still have each stake in the last hand.
+function lastBet(t, s) {
+  if (s.lastBet) return s.lastBet;
+  const p = t.hand?.players.find(x => x.id === s.id);
+  return p ? { ante: p.ante, trips: p.trips } : null;
+}
+
+const covers = (s, bet) => bet && chips.includes(bet.ante) &&
+  (bet.trips === 0 || chips.includes(bet.trips)) && 2 * bet.ante + bet.trips <= s.funds;
+
+export function dealIfReady(t, online, now) {
+  if (t.closed || (t.hand && t.hand.stage !== 3)) return false;
+  const connected = t.seats.filter(s => online.has(s.id));
+  if (connected.length < 2 || !connected.every(s => covers(s, s.bet))) return false;
+  const deck = drawCards(connected.length * 2 + 7);
+  const players = connected.map(s => {
     const { ante, trips } = s.bet;
+    s.lastBet = { ante, trips };
     s.funds -= 2 * ante + trips;
     return {
       id: s.id, ante, trips, p: deck.splice(0, 2), shown: false,
       play: null, steps: [], hint: false
     };
   });
-  for (const s of t.seats) s.bet = null;
+  for (const s of t.seats) {
+    if (!s.lastBet) s.lastBet = lastBet(t, s);
+    s.bet = null;
+  }
   t.round++;
   t.hand = { players, d: deck.splice(0, 2), board: deck, stage: 0, deadline: now + t.seconds * 1000 };
+  return true;
 }
 
 function decide(t, p, a, auto) {
@@ -140,25 +156,24 @@ export function command(t, id, msg, online, now) {
       }
       break;
     case 'ready':
+    case 'repeat':
     case 'unready':
-    case 'deal':
     case 'finish':
-      requireMove(!h || h.stage === 3, 'Espera al cierre de la mano.');
-      if (msg.type === 'ready') {
-        const { ante, trips } = msg;
-        requireMove(chips.includes(ante) && (trips === 0 || chips.includes(trips)), 'Apuesta no válida.');
-        requireMove(ante * 2 + trips <= s.funds, 'Recarga o reduce tu apuesta.');
-        s.bet = { ante, trips };
+      requireMove((!h || h.stage === 3) && msg.stage === h?.stage, 'Espera al cierre de la mano.');
+      if (msg.type === 'ready' || msg.type === 'repeat') {
+        requireMove(!s.bet, 'Ya estás listo. Elige Cambiar para corregir tu apuesta.');
+        const bet = msg.type === 'repeat' ? lastBet(t, s) : { ante: msg.ante, trips: msg.trips };
+        requireMove(bet, 'Elige tu primera apuesta.');
+        requireMove(covers(s, bet), 'Apuesta no válida o saldo insuficiente. Recarga o reduce tu apuesta.');
+        s.bet = bet;
+        dealIfReady(t, online, now);
       } else if (msg.type === 'unready') {
         s.bet = null;
       } else {
         requireMove(id === host(t, online), 'Solo el anfitrión puede hacerlo.');
-        if (msg.type === 'deal') deal(t, online, now);
-        else {
-          t.closed = true;
-          t.hand = null;
-          for (const seat of t.seats) seat.bet = null;
-        }
+        t.closed = true;
+        t.hand = null;
+        for (const seat of t.seats) seat.bet = null;
       }
       break;
     default:
@@ -178,7 +193,7 @@ export function snapshot(t, id, online, now) {
   const mine = h?.players.find(p => p.id === id);
   const me = {
     id, funds: s.funds, net: s.net, refills: s.refills, bet: s.bet, coach: s.coach,
-    pending: !!mine && pending(h, mine)
+    pending: !!mine && pending(h, mine), lastBet: t.closed ? null : lastBet(t, s)
   };
   if (mine) {
     me.result = mine.result;
@@ -199,6 +214,7 @@ export function snapshot(t, id, online, now) {
       const p = h?.players.find(x => x.id === seat.id);
       return {
         id: seat.id, name: seat.name, online: online.has(seat.id), ready: !!seat.bet,
+        stake: seat.bet ? seat.bet.ante * 2 + seat.bet.trips : undefined,
         hand: p && {
           ante: p.ante, trips: p.trips, play: p.play, pending: pending(h, p),
           shown: p.shown, cards: p.shown || seat.id === id ? p.p : undefined,

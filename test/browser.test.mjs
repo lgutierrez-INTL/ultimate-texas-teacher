@@ -5,8 +5,41 @@ import { chromium } from 'playwright-core';
 const base = 'http://127.0.0.1:8788/';
 const click = (p, cmd) => p.click(`[data-cmd="${cmd}"]`);
 const saved = p => p.evaluate(() => localStorage.getItem('mesanorte.uth.v1'));
-const hole = p => p.locator('.player-zone .face').evaluateAll(cards => cards.map(c => c.ariaLabel));
+const hole = p => p.locator('.player-zone .face, .room-seat.self .face').evaluateAll(cards => cards.map(c => c.ariaLabel));
 const fit = async p => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+
+async function chooseBet(p, ante, trips = 0) {
+  await click(p, 'room-change');
+  await click(p, 'room-ante:' + ante);
+  await click(p, 'room-trips:' + trips);
+  await p.click('#room-stakes [type=submit]');
+}
+
+async function checkSeats(p, count) {
+  await fit(p);
+  assert.equal(await p.locator('.room-arena .room-seat').count(), count);
+  const issues = await p.evaluate(() => {
+    const errors = [];
+    const nodes = [...document.querySelectorAll('.seat-plate,.room-arena .card,.room-arena .minis>span,.empty-card,.seat-label,.arena-intro,.room-result,.turn,.room-bets')];
+    const label = e => `${e.parentElement.className} > ${e.className}`;
+    for (const [i, node] of nodes.entries()) {
+      const a = node.getBoundingClientRect();
+      if (a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight) errors.push('fuera: '+label(node));
+      for (const other of nodes.slice(i+1)) {
+        const b = other.getBoundingClientRect();
+        if (a.right>b.left && a.left<b.right && a.bottom>b.top && a.top<b.bottom) errors.push(label(node)+' sobre '+label(other));
+      }
+    }
+    const self = document.querySelector('.room-seat.self').getBoundingClientRect();
+    const table = document.querySelector('.room-arena').getBoundingClientRect();
+    if (Math.abs(self.bottom-table.bottom)>1 || Math.abs(self.left+self.right-table.left-table.right)>1) errors.push('puesto propio descentrado');
+    for (const s of document.querySelectorAll('.seat-plate,.seat-status,.seat-info,.seat-name')) {
+      if (s.scrollHeight>s.clientHeight+1 || s.scrollWidth>s.clientWidth+1) errors.push('desbordamiento: '+label(s));
+    }
+    return errors;
+  });
+  assert.deepEqual(issues, [], `${JSON.stringify(p.viewportSize())}: ${issues.join('; ')}`);
+}
 
 async function pages(t) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' });
@@ -74,19 +107,31 @@ test('Edge: enlace y código, corte de red, recarga de pestaña y vuelta a la pa
   await a.waitForSelector('#room-bets');
   const link = a.url(), code = await a.locator('#room-title code').textContent();
   assert.equal(link, base + '#mesa=' + code);
-  assert.ok(await a.isDisabled('[data-cmd="room-deal"]'));
+  assert.equal(await a.locator('[data-cmd="room-deal"]').count(), 0);
   await b.goto(link);
   await fit(b);
   assert.equal(await b.inputValue('#room-join [name=code]'), code);
   await b.fill('#room-join [name=player]', 'Beto <b>');
   await b.click('#room-join button');
-  await b.selectOption('#room-bets [name=ante]', '25');
-  await b.selectOption('#room-bets [name=trips]', '10');
-  await b.click('#room-bets button');
-  await a.click('#room-bets button');
-  await click(a, 'room-deal');
-  await b.waitForSelector('.player-zone .face');
-  await fit(b);
+  await click(b, 'room-change');
+  await click(b, 'room-ante:1000');
+  assert.ok(await b.isDisabled('#room-stakes [type=submit]'));
+  assert.match(await b.innerText('#bet-warning'), /Te faltan/);
+  await b.keyboard.press('Escape');
+  assert.equal(await b.locator('.ready-sum').count(), 0);
+  await chooseBet(b, 25, 10);
+  await b.waitForSelector('.ready-sum:has-text("$60")');
+  await click(b, 'room-change');
+  await click(b, 'room-ante:50');
+  await b.click('#room-stakes [data-cmd=close]');
+  await a.waitForSelector('.room-row:has-text("0/2 listos")');
+  assert.equal(await b.locator('.wallet strong').innerText().then(s => s.trim()), '$1,000');
+  await chooseBet(a, 100);
+  await a.waitForSelector('.ready-sum');
+  await chooseBet(b, 25, 10);
+  await b.waitForSelector('.self .face');
+  await checkSeats(b, 2);
+  await checkSeats(a, 2);
   const original = await hole(b);
   assert.equal(new Set([...original, ...await hole(a)]).size, 4);
   assert.equal(await b.locator('.wallet strong').innerText().then(s => s.trim()), '$940');
@@ -119,7 +164,7 @@ test('Edge: enlace y código, corte de red, recarga de pestaña y vuelta a la pa
   await c.fill('#room-join [name=player]', 'Caro');
   await c.fill('#room-join [name=code]', code.toLowerCase());
   await c.click('#room-join button');
-  await c.waitForSelector('.player-zone:has-text("siguiente mano")');
+  await c.waitForSelector('.room-note:has-text("siguiente mano")');
   assert.equal(await c.locator('.turn .actions').count(), 0);
   await click(b, 'room-refill');
   await b.fill('#room-funds input', '500');
@@ -130,13 +175,25 @@ test('Edge: enlace y código, corte de red, recarga de pestaña y vuelta a la pa
   await b.waitForSelector('.board .face');
   await click(b, 'room-act:2');
   await a.waitForSelector('.dealer-zone .face');
-  await a.selectOption('#room-bets [name=ante]', '25');
-  await a.click('#room-bets button');
-  await c.click('#room-bets button');
-  await click(a, 'room-deal');
-  await c.waitForSelector('.player-zone .face');
+  await click(b, 'room-change');
+  await b.getByRole('dialog', { name: /Tu apuesta · Mano #0002/ }).waitFor();
+  assert.equal(await b.getAttribute('[data-cmd="room-ante:25"]', 'aria-pressed'), 'true');
+  assert.equal(await b.getAttribute('[data-cmd="room-trips:10"]', 'aria-pressed'), 'true');
+  await click(b, 'room-trips:0');
+  assert.match(await b.innerText('#bet-summary'), /\$50 MXN/);
+  await b.getByRole('button', { name: 'Cancelar' }).click();
+  await chooseBet(a, 25);
+  await b.waitForSelector('[data-cmd="room-repeat"]:has-text("$60")');
+  await click(b, 'room-repeat');
+  await c.waitForSelector('.room-row:has-text("2/3 listos")');
+  assert.equal(await c.locator('[data-cmd="room-repeat"]').count(), 0);
+  await chooseBet(c, 50);
+  await c.waitForSelector('.self .face');
+  await b.waitForSelector('.self .seat-status:has-text("$60")');
+  await b.waitForSelector('.room-result:has-text("Trips $10")');
   assert.equal(await c.locator('.room-seat:not(.self) .minis').count(), 0);
   await click(a, 'room-act:4');
+  await click(b, 'room-act:4');
   await click(c, 'room-act:3');
   await click(a, 'room-finish');
   await click(a, 'room-end');
@@ -146,4 +203,82 @@ test('Edge: enlace y código, corte de red, recarga de pestaña y vuelta a la pa
   await click(a, 'room-leave');
   assert.equal(await saved(a), local);
   assert.equal(await a.locator('.player-zone .face').count(), 2);
+});
+
+test('saldo insuficiente al repetir y doble toque del último listo sin Play involuntario', async t => {
+  const page = await pages(t), a = await page(390), b = await page(1280);
+  await a.setViewportSize({width:390,height:844});
+  await a.goto(base);
+  await click(a, 'tab:amigos');
+  await a.fill('#room-create [name=player]', 'Ana');
+  await a.click('#room-create button');
+  await a.waitForSelector('#room-bets');
+  await b.goto(a.url());
+  await b.fill('#room-join [name=player]', 'Beto');
+  await b.click('#room-join button');
+  await chooseBet(a, 500);
+  await chooseBet(b, 10);
+  await click(b, 'room-act:4');
+  await click(a, 'room-act:0');
+  await a.waitForSelector('.board .face');
+  await a.getByRole('button', { name: /Check/ }).press('Enter');
+  await click(a, 'room-act:-1');
+  await a.waitForSelector('[data-cmd="room-repeat"]:disabled');
+  await a.waitForSelector('.room-play .bad:has-text("Saldo insuficiente")');
+  assert.equal(await a.locator('.ready-sum').count(), 0);
+  await click(a, 'room-refill');
+  await a.fill('#room-funds input', '3000');
+  await a.click('#room-funds button');
+  await click(b, 'room-repeat');
+  await a.waitForSelector('.room-row:has-text("1/2 listos")');
+  const box = await a.locator('[data-cmd="room-repeat"]:enabled').boundingBox();
+  const x = box.x + box.width/2, y = box.y + box.height/2;
+  await a.mouse.click(x, y);
+  await a.waitForSelector('.turn .actions');
+  await a.mouse.click(x, y);
+  await a.fill('#room-chat input', 'Mano dos');
+  await a.click('#room-chat button');
+  await b.waitForSelector('#messages p');
+  assert.equal(await b.locator('.room-seat:not(.self) .back').count(), 2);
+  await b.waitForSelector('.room-seat:not(.self) .seat-status:has-text("Decidiendo")');
+  assert.match(await a.innerText('.wallet strong'), /\$2,000/);
+  assert.equal(await a.locator('.turn .actions button').count(), 3);
+});
+
+test('seis puestos y nombres largos sin cruces de naipes, placas, crupier o controles', async t => {
+  const page = await pages(t), a = await page(1280), seated = [a];
+  await a.goto(base);
+  await click(a, 'tab:amigos');
+  await a.fill('#room-create [name=player]', 'W'.repeat(20));
+  await a.fill('#room-create [name=seconds]', '120');
+  await a.click('#room-create button');
+  await a.waitForSelector('#room-bets');
+  for (let i=1; i<6; i++) {
+    const p = await page(390);
+    await p.goto(a.url());
+    await p.fill('#room-join [name=player]', 'W'.repeat(19)+i);
+    await p.click('#room-join button');
+    await p.waitForSelector('#room-bets');
+    seated.push(p);
+    await a.locator('.room-seat').nth(i).waitFor();
+    await checkSeats(a, i+1);
+    await checkSeats(p, i+1);
+  }
+  await Promise.all(seated.map(p => chooseBet(p, 100, 250)));
+  await Promise.all(seated.map(p => p.waitForSelector('.self .face')));
+  await click(seated[2], 'room-show');
+  await Promise.all(seated.map(p => click(p, 'room-act:0')));
+  await a.waitForSelector('.board .face');
+  assert.equal(await a.locator('.room-seat:not(.self) .back').count(), 8);
+  assert.equal(await a.locator('.room-seat:not(.self) .minis').count(), 1);
+  async function checkSizes() {
+    for (const [width,height] of [[320,568],[320,640],[360,740],[390,844],[600,760],[650,760],[680,770],[1024,768],[1101,768],[1280,720],[1440,920]]) {
+      await a.setViewportSize({width,height});
+      await checkSeats(a, 6);
+    }
+  }
+  await checkSizes();
+  await Promise.all(seated.map(p => click(p, 'room-act:2')));
+  await a.waitForSelector('[data-cmd="room-repeat"]');
+  await checkSizes();
 });

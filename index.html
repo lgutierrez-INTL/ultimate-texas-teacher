@@ -193,34 +193,111 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{pad
   .brand span{font-size:16px}.brand svg{width:21px}.wallet em{display:none}.head-inner{gap:4px}.selector button{padding:0 9px}.deal{gap:5px;padding:7px 9px}.tools .iconbtn{width:30px;height:30px}.title .mode{letter-spacing:.4px}.ruletext{font-size:10px}
 }
 @media(max-width:355px){.brand svg{display:none}.brand span{font-size:14px}}
-.room-title,.room-row,.room-form,.room-chat form{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-.room-title{padding:16px 0}.room-title h1{font-size:23px}.room-title code{color:var(--gold);letter-spacing:1px}
+.room-title,.room-row,.room-chat form{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.room-title{padding:12px 0}.room-title h1{font-size:23px}.room-title code{color:var(--gold);letter-spacing:1px}
 .room-intro{max-width:880px;margin:20px auto}.room-intro form{margin-bottom:0}.room-intro input{font-size:16px}
 .room-intro .panel{min-width:0}.room-intro .primary,.room-intro .soft{width:100%}
-.room-row,.room-form{margin:12px 0}.room-form label{flex:1}.room-form select{display:block;width:100%;margin-top:4px}
-.room-form button{align-self:end}.room-form .primary{flex:1}.room-form select,.room-form button{font-size:14px}
-.room-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:9px;margin-top:14px}
-.room-seat{display:flex;align-items:center;gap:8px;justify-content:space-between;background:#0b161f;border:1px solid var(--line);border-radius:12px;padding:11px;overflow-wrap:anywhere}
-.room-seat.self{border-color:#3b8a75}.room-seat small{margin-top:3px;font-size:12px}.room-seat .minis{flex-wrap:nowrap}
-.room-seat .pair{--cw:25px}.room-seat .minis>span{font-size:13px;min-width:25px;height:35px}
+.room-arena{container-type:size;position:relative;isolation:isolate;height:clamp(374px,calc(100svh - 371px),560px)}
+.room-arena .rim{inset:6% 4%;z-index:-1;padding:clamp(10px,1.7cqw,20px)}
+.room-arena .board{top:52%;--cw:min(9.3cqw,14.6cqh);gap:calc(.1 * var(--cw))}
+.room-arena .dealer-zone{top:28%;transform:translate(-50%,-50%);--cw:min(6cqw,10cqh);text-align:center}
+.room-arena .seat-label{margin-bottom:1cqh;color:#ffe2a2;letter-spacing:.09em;text-transform:uppercase;font-size:clamp(10px,2.5cqh,13px)}
+.room-arena .pair .card{rotate:none}.room-arena .pair{gap:calc(.12 * var(--cw))}
+.room-seat{position:absolute;display:flex;align-items:center;flex-direction:column;gap:1.3cqh;--cw:min(6cqw,10cqh);width:min(22cqw,211px)}
+.room-seat .minis{flex-wrap:nowrap;gap:calc(.12 * var(--cw))}
+.room-seat .minis>span{width:var(--cw);height:calc(1.39 * var(--cw));min-width:0;padding:0;font-size:calc(.44 * var(--cw));box-shadow:0 3px 6px #00161388}
+.seat-plate{display:flex;align-items:center;width:100%;min-width:0;gap:8px;padding:4px 9px 4px 5px;border-radius:26px 12px 12px 26px;background:linear-gradient(115deg,#25384a,#0c1623 82%);border:1px solid #4a6175;box-shadow:0 5px 14px #020b1688;height:min(14cqh,64px)}
+.seat-avatar{position:relative;flex:none;display:grid;place-items:center;width:min(5.3cqw,10.5cqh,46px);aspect-ratio:1;border-radius:50%;border:2px solid #ffffff66;color:white;font-weight:750;font-size:clamp(13px,3.8cqh,19px);background:linear-gradient(140deg,hsl(var(--hue) 53% 49%),hsl(var(--hue) 64% 23%))}
+.seat-avatar:after{content:"";position:absolute;bottom:-2px;right:0;width:8px;height:8px;background:var(--mint);border:2px solid #0c1623;border-radius:50%}
+.seat-info{min-width:0;flex:1;line-height:1.23}.seat-name,.seat-status{display:flex;align-items:center;gap:5px}
+.seat-name b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:clamp(12px,1.6cqw,15px)}
+.seat-name i{font-style:normal;color:var(--mint);font-size:11px}.seat-name svg{color:var(--gold);flex:none}
+.seat-status{flex-wrap:wrap;gap:0 6px;color:#c6d5e6;font-size:clamp(11px,1.32cqw,13px)}
+.seat-status b{color:var(--gold);white-space:nowrap}.room-seat.ready .seat-status,.room-seat.self .seat-status{color:var(--mint)}
+.room-seat.offline .seat-avatar:after{background:#8393a8}.room-seat.offline .seat-status{color:var(--red)}
+.room-seat.self .seat-plate,.room-seat.ready .seat-plate{border-color:#5ae3ba;background:linear-gradient(110deg,#17413d,#0b2429)}
+.room-seat.self{left:50%;transform:translateX(-50%);bottom:0;width:min(46cqw,264px);--cw:min(11cqw,13.6cqh)}
+.room-seat.north{left:50%;transform:translateX(-50%);top:0;width:min(48cqw,340px);flex-direction:row-reverse;justify-content:center;gap:10px}
+.north .seat-plate{max-width:222px}.room-seat:is(.west,.east,.nw,.ne,.sw,.se){transform:translateY(-50%)}
+.room-seat:is(.west,.nw,.sw){left:1%}.room-seat:is(.east,.ne,.se){right:1%}
+.room-seat:is(.west,.east){top:50%}.room-seat:is(.nw,.ne){top:29%}.room-seat:is(.sw,.se){top:71%}
+.arena-intro{position:absolute;top:51%;left:50%;width:50%;text-align:center;transform:translate(-50%,-50%);color:#ffebbe}
+.arena-intro h2{font:600 clamp(20px,3.2cqw,36px) Georgia,serif}.arena-intro small{color:#d3ede5;margin-top:4px}
+.room-row{margin-top:10px;justify-content:space-between}.room-row p{font-size:14px}.room-row .quiet{min-height:32px}
+.room-bets{display:flex;align-items:center;gap:10px;margin-top:13px}.room-bets .primary{flex:1}.room-bets .secondary{min-width:25%}
+.room-bets .ready-sum{flex:1;color:var(--mint);font-weight:650}.room-bets button{min-height:47px;white-space:normal}
+.room-result{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.room-result>div{min-width:0;flex:1}
+.room-result .soft{padding:9px 12px}.room-result details{font-size:13px;color:var(--muted)}.room-result summary{cursor:pointer}
+.room-stakes{margin:0}.room-stakes fieldset{border:0;padding:0;margin:0 0 20px;min-width:0}
+.room-stakes legend{padding:0;font-size:16px;font-weight:650;margin:0 0 12px}.room-stakes legend small{display:inline;margin-left:6px}
+.room-stakes .rack{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;padding:3px}
+.room-stakes .chipbtn .chip{--coin:clamp(29px,8.2vw,49px)}.room-stakes .chipbtn{justify-self:center;min-width:0}
+.room-stakes .chipbtn.on{outline-offset:2px}.room-stakes .no-trips{border:1px dashed #75869b;width:clamp(29px,8.2vw,49px)}
+.room-stakes .receipt{background:#0c1621;border-radius:12px;padding:10px 15px}
+#bet-warning:not(:empty){margin-top:12px}.room-stakes .primary{flex:1}
+@container (max-width:620px){
+  .room-arena .rim{inset:6% 2%;border-radius:40% / 32%;padding:10px}
+  .room-arena .board{top:50%;--cw:min(15.4cqw,11.8cqh)}
+  .room-arena .dealer-zone{top:26%;--cw:min(11.3cqw,10cqh)}
+  .room-arena .seat-label{font-size:10px;letter-spacing:.04em}
+  .room-seat{width:36%;--cw:min(10cqw,7.3cqh);gap:1cqh}
+  .room-seat:is(.west,.nw,.sw){left:0}.room-seat:is(.east,.ne,.se){right:0}
+  .room-seat:is(.west,.east,.nw,.ne){top:26%}.room-seat:is(.sw,.se){top:74%}
+  .room-seat.north{width:min(82%,265px);gap:7px;--cw:min(11cqw,8cqh)}
+  .room-seat.self{width:min(88%,265px);--cw:min(11.7cqw,12.7cqh);gap:2.2cqh}
+  .seat-plate{height:12.5cqh;gap:4px;padding:2px 4px 2px 3px;border-radius:18px 9px 9px 18px}
+  .seat-avatar{width:clamp(21px,7.7cqw,36px);font-size:13px;border-width:1px}
+  .seat-avatar:after{width:6px;height:6px;border-width:1px}.seat-info{line-height:1.17}
+  .seat-name b{font-size:clamp(11px,min(3.1cqw,3.3cqh),13px)}.seat-name{gap:3px}.seat-status{font-size:clamp(10px,min(2.8cqw,3cqh),12px)}
+  .room-seat:not(.north,.self) .seat-status{display:grid}
+  .room-seat:is(.north,.self) .seat-plate{padding-left:6px;gap:7px}
+  .room-seat:is(.north,.self) .seat-name b{font-size:13px}
+  .room-seat:is(.north,.self) .seat-status{font-size:11px}
+  .arena-intro{width:84%;top:50%}.arena-intro h2{font-size:18px}.arena-intro small{font-size:11px}
+}
 .room-chat{min-width:0}.room-chat form{flex-wrap:nowrap;margin:12px 0 0}.room-chat form[hidden]{display:none}.room-chat input{margin:0;font-size:15px;min-width:0}
 .room-chat .paneltitle,.room-coach .paneltitle{margin-bottom:10px}.room-chat form button,.room-row button{padding:9px 12px}
 #messages{height:190px;overflow:auto;overflow-wrap:anywhere;font-size:14px;scrollbar-gutter:stable}
 #messages p{margin:5px 0}#messages b{color:var(--mint)}#room-error:not(:empty){margin:8px 0}
 #room-clock{color:var(--gold);font-weight:700;font-size:17px}.room-coach .lesson{margin-bottom:0}
 .room-report td:first-child{overflow-wrap:anywhere;max-width:130px}.room-report{font-size:clamp(12px,2vw,15px)}
-.room-report th,.room-report td{padding:10px 3px}.room-play{min-width:0}.room-play .turn{margin-bottom:10px}
-.room-play .table-holder{height:clamp(340px,50svh,520px)}.room-play .panel{margin-top:12px}
-.room-play .turn .actions button{min-width:0;flex:auto}.room-play .room-row{justify-content:space-between}
+.room-report th,.room-report td{padding:10px 3px}.room-play{min-width:0}.room-play .turn{margin:14px 0 0;min-height:0}
+.room-play .turn .actions button{min-width:0;flex:auto}
 .room-play .turn .actions{flex:1}.room-play .turn .actions button span{white-space:nowrap}
-.room-play .room-note{margin:14px 0}.room-play .paneltitle{margin-bottom:12px}
+.room-play .room-note{margin-top:12px}.room-play .paneltitle{margin-bottom:12px}
 @media(max-width:1040px){nav button svg{display:none}}
 @media(max-width:850px){nav button svg{display:block}}
 @media(max-width:650px){
-  nav button svg{display:none}.room-title{gap:8px}.room-title h1{font-size:18px}.room-title button{font-size:12px;padding:7px 9px;min-height:34px}
-  .room-play .table-holder{height:clamp(300px,80vw,390px)}.room-play .turn .actions{flex-basis:100%}
-  .room-form button{flex-basis:100%}.room-row{gap:7px}.room-row button{font-size:13px}.room-intro{margin:8px 0}
-  .room-report th,.room-report td{padding:9px 2px}.room-seat{padding:9px}.room-players{grid-template-columns:1fr}
+  nav button svg{display:none}.room-head{padding:6px var(--pad)}.room-head .quiet{gap:3px;min-height:33px}
+  .room-title h1{font-size:18px}.room-title button{font-size:12px;padding:7px 9px;min-height:34px}
+  .room-title{padding:7px 0;gap:4px 8px}.room-title small{font-size:11px}
+  .room-arena{height:clamp(340px,calc(100svh - 361px),475px)}.room-play .turn .actions{flex-basis:100%}
+  .room-row{gap:7px}.room-row button{font-size:13px}.room-intro{margin:8px 0}
+  .room-bets,.room-result{gap:6px}.room-bets button,.room-result .soft{padding:7px 10px;font-size:13px}
+  .room-bets .secondary{min-width:0}.room-result small,.room-row small{font-size:11px}.room-result .soft{white-space:normal;max-width:44%}
+  .room-result{font-size:13px}.room-report th,.room-report td{padding:9px 2px}
+  .room-stakes .rack{grid-template-columns:repeat(4,1fr);gap:14px 7px}.room-stakes .chipbtn .chip{--coin:44px}.room-stakes .no-trips{width:44px}
+  .room-stakes legend{margin-bottom:8px}.room-stakes fieldset{margin-bottom:14px}
+}
+@media(max-width:480px){
+  .room-head .quiet span{display:none}
+  .room-title{display:grid;grid-template-columns:max-content 1fr auto;gap:0 6px;padding:4px 0}
+  .room-title h1{grid-column:1/3}.room-title button{grid-column:3;grid-row:1/3}
+  .room-title .push{margin-left:0;font-size:11px}
+}
+@media(max-height:700px){
+  .room-head{height:44px;padding-block:0}.room-head .brand{font-size:18px}
+  .room-title{padding-block:3px}.room-play .stagebar{height:31px}
+  .room-play .turn{margin-top:6px;gap:4px}.room-play .turn .actions button{min-height:44px;padding:3px 6px}
+  .room-bets,.room-result{margin-top:6px}.room-bets button,.room-result .soft{padding-block:4px;min-height:40px}
+  .room-result{line-height:1.2}.room-play .room-row{margin-top:4px}
+  dialog:has(.room-stakes){max-height:96dvh}
+  dialog:has(.room-stakes) :is(.dialoghead,.dialogbody){padding:9px 12px}
+  .room-stakes fieldset{margin-bottom:9px}.room-stakes legend small{font-size:11px}
+  .room-stakes .receipt{padding:4px 10px}.room-stakes .receipt>div{padding:4px 0}
+}
+@media(max-width:650px) and (max-height:605px){
+  .room-play .turn-info{display:none}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
@@ -747,9 +824,9 @@ const idButton=(cmd,text,cls='',extra='')=>`<button type="button" class="${cls}"
 const topButton=(cmd,img,label,cls='iconbtn')=>idButton(cmd,icon(img),cls,`title="${label}" aria-label="${label}"`);
 function header(){
   if(tab==='amigos'&&connection){
-    $('header').innerHTML=`<div class="head-inner">
+    $('header').innerHTML=`<div class="head-inner room-head">
       <div class="brand"><span>Ultimate Texas <i>Teacher</i></span></div>
-      <div class="tools">${idButton('room-exit','Salir de la mesa','quiet')}</div>
+      <div class="tools">${idButton('room-exit','Salir<span> de la mesa</span>','quiet','aria-label="Salir de la mesa"')}</div>
       ${room?`<div class="wallet"><div><small>Tu saldo en línea</small><strong>${money(room.me.funds)} <em>MXN</em></strong></div>
       ${room.closed?'':idButton('room-refill',icon('plus',17)+'<span>Recargar</span>','reload','aria-label="Recargar en línea"')}</div>`:''}</div>`;
     return;
@@ -790,26 +867,24 @@ function wagerRail(h){
   return `<div class="turn"><div class="turn-info"><strong>Tu turno</strong><small>${money(amount(h))} en juego</small></div>
     <div class="actions">${actionSets[s].map(a=>idButton('act:'+a,`<span>${actionName(a)}</span><small>${a===0?'Pasar':a===-1?'Retirarte':money(h.ante*a)}</small>`,a===-1?'fold':a===0?'secondary':a===3?'mid':'primary',analyzing?'disabled':'')).join('')}</div></div>`;
 }
-function activeTable(h,online=false){
-  const end=online?!!h.d:!!h.result&&!anim,fold=!online&&end&&h.result.play<0;
-  const num=online?h.board.length:end?5:anim?anim.cards:[0,3,5][h.steps.length], reveal=end&&!fold;
+function activeTable(h){
+  const end=!!h.result&&!anim,fold=end&&h.result.play<0;
+  const num=end?5:anim?anim.cards:[0,3,5][h.steps.length], reveal=end&&!fold;
   const cards=h.p.concat(h.board.slice(0,num));
-  const best=end&&h.p.length?bestFive(h.p.concat(h.board)):[];
-  const dealer=reveal?h.d.map(c=>face(c,online?'':'flip')).join(''):back+back;
+  const best=end?bestFive(h.p.concat(h.board)):[];
+  const dealer=reveal?h.d.map(c=>face(c,'flip')).join(''):back+back;
   function smallWager(label,v){
     const coin=label==='Play'?chip(h.ante,'stack',`${v/h.ante}×`):chip(v,'stack');
     return `<div class="livebet">${v?coin:''}<span>${label}<b>${v?money(v):'—'}</b></span></div>`;
   }
-  const play=online?Math.max(0,h.play)*h.ante:h.result?Math.max(0,h.result.play)*h.ante:0;
+  const play=h.result?Math.max(0,h.result.play)*h.ante:0;
   return `<div class="inplay">
     <div class="dealer-zone"><div class="seat-label">Crupier${reveal?` <span>· ${handName(h.d.concat(h.board))}</span>`:fold?' · sin mostrar':''}</div><div class="pair">${dealer}</div></div>
-    <div class="board">${Array.from({length:5},(_,i)=>i<num?face(h.board[i],(best.includes(h.board[i])?'lit ':'')+(!online&&((anim&&i>=anim.from)||(showMotion&&!end&&i>=(num===5?3:0)))?'flip':'')):`<div class="empty-card">${spade}</div>`).join('')}</div>
-    ${h.p.length?`
+    <div class="board">${h.board.map((c,i)=>i<num?face(c,(best.includes(c)?'lit ':'')+((anim&&i>=anim.from)||(showMotion&&!end&&i>=(num===5?3:0))?'flip':'')):`<div class="empty-card">${spade}</div>`).join('')}</div>
     <div class="player-zone"><div class="pair">${h.p.map(c=>face(c,(best.includes(c)?'lit ':'')+(showMotion&&!num?'flip':''))).join('')}</div>
     <div class="seat-label">Tú <span>· ${handName(cards)}</span></div></div>
     <div class="stakes left">${smallWager('Ante',h.ante)}${smallWager('Blind',h.ante)}</div>
-    <div class="stakes right">${smallWager('Play',play)}${h.trips?smallWager('Trips',h.trips):''}</div>`:
-    '<div class="player-zone"><div class="seat-label">Entras en la siguiente mano</div></div>'}</div>`;
+    <div class="stakes right">${smallWager('Play',play)}${h.trips?smallWager('Trips',h.trips):''}</div></div>`;
 }
 function outcome(h){
   return h.result.play<0?'Fold':h.result.cmp===0?'Empate':h.result.cmp===1?'Ganaste':'Ganó el crupier';
@@ -992,7 +1067,8 @@ function payout(){
 }
 function guide(){
   modal('Cómo jugar',`<p>Práctica individual contra el crupier con una baraja de 52 cartas que se vuelve a mezclar en cada mano. Sin dinero real.</p>
-    <h3>Jugar con amigos</h3><p>En <b>En línea</b>, crea una mesa privada y comparte el enlace o código. Cada quien confirma su apuesta con <b>Estoy listo</b>. El anfitrión reparte a partir de dos jugadores. Si llegas a media mano podrás entrar en la siguiente.</p>
+    <h3>Jugar con amigos</h3><p>En <b>En línea</b>, crea una mesa privada y comparte el enlace o código. Elige tus fichas y confirma con <b>Estoy listo</b>. El reparto es automático cuando todos los conectados están listos (mínimo dos). Si llegas a media mano podrás entrar en la siguiente.</p>
+    <p><b>Repetir apuesta</b> confirma tu último Ante, Blind y Trips, sin Play. <b>Cambiar</b> quita tu estado de listo y te permite elegir otro importe. No se descuenta nada hasta el reparto.</p>
     <p>Deciden al mismo tiempo. Al vencer el reloj se aplica Check en preflop y flop, o Fold en river, solo si te toca decidir. Puedes mostrar tus dos cartas en cualquier momento, incluso después de Fold. Vuelven a estar ocultas en la siguiente mano. Conserva la pestaña para reconectar.</p>
     <h3>1 · Antes del reparto</h3><p>Selecciona Ante y una ficha. El Blind será igual. Para añadir la apuesta lateral, elige Trips y su importe. Las fichas fijan el monto, no lo suman. Repartir confirma las apuestas.</p>
     <h3>2 · Solo puedes apostar Play una vez</h3>
@@ -1223,8 +1299,16 @@ function command(raw){
   }
 }
 document.addEventListener('click',e=>{
-  const btn=e.target.closest('button[data-cmd]');
-  if(btn&&!btn.disabled)command(btn.dataset.cmd);
+  const btn=e.target.closest('button');
+  if(connection&&btn&&e.detail){
+    // A second tap on the same spot can land on Play or Show after an automatic deal.
+    const prev=connection.tap;
+    if(e.detail>1||(prev&&e.timeStamp-prev.time<400&&Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<12)){
+      e.preventDefault();return;
+    }
+    connection.tap={time:e.timeStamp,x:e.clientX,y:e.clientY};
+  }
+  if(btn?.dataset.cmd&&!btn.disabled)command(btn.dataset.cmd);
   if(e.target===$('modal')){
     const r=$('modal').getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('modal').close();
@@ -1241,9 +1325,9 @@ document.addEventListener('submit',e=>{
 const TABLE_ENDPOINT='wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev';
 const validCode=code=>/^[A-HJ-NP-Z2-9]{10}$/.test(code);
 const inviteCode=()=>new URLSearchParams(location.hash.slice(1)).get('mesa')?.toUpperCase()||'';
-const escapeText=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const escapeText=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const seatStore=code=>'uth.seat.'+code;
-let connection=null,room=null,roomError='',lastCode='',draftBet={ante:100,trips:0};
+let connection=null,room=null,roomError='',lastCode='',draftBet;
 function roomNotice(message){
   roomError=message;
   if($('room-error'))$('room-error').textContent=message;
@@ -1265,42 +1349,85 @@ function roomLobby(){
       ${lastCode?idButton('room-return','Retomar '+lastCode,'secondary full space'):''}</section></div>
     <p class="muted">El reloj es común. Si se acaba tu tiempo, haces Check en preflop y flop o Fold en river. Si ya hiciste Play no necesitas volver a decidir. Las cartas solo se muestran si su dueño lo elige.</p>`}</div>`;
 }
-function roomSeats(){
-  return `<div class="room-players">${room.seats.map(s=>{
-    const h=s.hand, self=s.id===room.me.id;
-    const label=room.hand&&room.hand.stage<3?
-      !h?'Siguiente mano':h.pending?'Decidiendo…':actionName(h.play??0)+(h.auto?' · reloj':''):
-      s.ready?'Listo':h?actionName(h.play)+(h.auto?' · reloj':''):'Sin apuesta';
-    return `<div class="room-seat ${self?'self':''}"><div><b>${escapeText(s.name)}</b>${self?' · tú':''}
-      <small>${s.id===room.host?'Anfitrión · ':''}${!s.online?'Sin conexión · ':''}${label}</small>
-      ${h?`<small>Ante ${money(h.ante)}${h.trips?' · Trips '+money(h.trips):''}${h.shown?' · visibles':''}</small>`:''}</div>
-      ${h?h.cards?miniature(h.cards):`<div class="pair">${back+back}</div>`:''}</div>`;
-  }).join('')}</div>`;
+const roomPlaces=[[],[],['north'],['west','east'],['west','north','east'],['sw','nw','ne','se'],['sw','nw','north','ne','se']];
+function roomSeats(best){
+  const {seats,me,hand}=room,index=seats.findIndex(s=>s.id===me.id);
+  const ordered=seats.slice(index).concat(seats.slice(0,index));
+  return ordered.map((s,i)=>{
+    const h=s.hand,self=i===0,position=self?'self':roomPlaces[seats.length][i-1];
+    const label=!s.online?'Sin conexión':s.ready?'Listo':!h?(hand&&hand.stage<3?'Próxima mano':'Eligiendo'):
+      h.pending?(self?'Tu turno':'Decidiendo'):actionName(h.play??0)+(h.auto?' · reloj':'');
+    const stake=s.stake??(h?amount(h)+Math.max(0,h.play)*h.ante:0);
+    const pair=!h?'':!h.cards?back+back:self?h.cards.map(c=>face(c,best.includes(c)?'lit':'')).join(''):miniature(h.cards);
+    const name=escapeText(s.name);
+    return `<div class="room-seat ${position}${s.ready?' ready':''}${s.online?'':' offline'}">
+      ${pair?`<div class="pair">${pair}</div>`:''}
+      <div class="seat-plate"><span class="seat-avatar" style="--hue:${[201,272,18,153,340,222][s.id-1]}" aria-hidden="true">${escapeText([...s.name][0].toUpperCase())}</span>
+      <div class="seat-info"><div class="seat-name"><b title="${name}">${name}</b>${self?'<i>Tú</i>':''}${s.id===room.host?`<span title="Anfitrión" aria-label="Anfitrión">${icon('shield',12)}</span>`:''}</div>
+      <div class="seat-status"><span>${label}</span>${stake?`<b>${money(stake)}</b>`:''}</div></div></div></div>`;
+  }).join('');
 }
 function roomBets(){
-  const ready=room.seats.filter(s=>s.online&&s.ready).length,host=room.host===room.me.id;
-  const bet=room.me.bet||draftBet;
-  const field=(key,label,list)=>`<label>${label}<select name="${key}" ${room.me.bet?'disabled':''}>${list.map(v=>`<option value="${v}" ${v===bet[key]?'selected':''}>${v?money(v):'Sin Trips'}</option>`).join('')}</select></label>`;
-  return `<div class="panel"><div class="paneltitle">${icon('cards')}Apuestas · Mano #${pad(room.round+1)}<span class="push muted">${ready} listos</span></div>
-    <form class="room-form" id="room-bets">${field('ante','Ante = Blind',chips)}${field('trips','Trips opcional',[0,...chips])}
-    ${room.me.bet?idButton('room-unready','Cambiar apuesta','secondary'):`<button class="primary">Estoy listo · ${money(amount(bet))}</button>`}</form>
-    <small>El Blind iguala tu Ante. Solo juegan quienes estén conectados y listos cuando el anfitrión reparta.</small>
-    <div class="room-row">${host?idButton('room-deal','Repartir a los listos','primary',ready<2?'disabled':''):'<span>Espera a que reparta el anfitrión.</span>'}
-    ${host?idButton('room-finish','Finalizar sesión','quiet'):''}</div></div>`;
+  const {me}=room,online=room.seats.filter(s=>s.online),ready=online.filter(s=>s.ready).length;
+  const last=me.lastBet,short=last&&amount(last)>me.funds;
+  return `<div class="room-bets" id="room-bets">
+    ${me.bet?`<span class="ready-sum">${icon('ok',15)} Listo · ${money(amount(me.bet))}</span>`:
+      last?idButton('room-repeat',`Repetir apuesta · ${money(amount(last))}`,'primary',short?'disabled':''):''}
+    ${idButton('room-change',last||me.bet?'Cambiar':'Elegir fichas',last||me.bet?'secondary':'primary')}</div>
+    ${short&&!me.bet?'<small class="bad">Saldo insuficiente para repetir. Cambia la apuesta o recarga.</small>':''}
+    <div class="room-row"><small>${ready}/${online.length} listos · ${online.length<2?'Se necesitan dos jugadores conectados.':'Reparto automático al estar todos listos.'}</small>
+    ${room.host===me.id?idButton('room-finish','Finalizar sesión','quiet'):''}</div>`;
+}
+function openRoomBet(){
+  const {me,round}=room;
+  draftBet={...(me.bet||me.lastBet||{ante:100,trips:0})};
+  if(me.bet&&!sendRoom('unready'))return;
+  function rack(key,label,note,list){
+    return `<fieldset><legend>${label}<small>${note}</small></legend><div class="rack">${list.map(v=>
+      idButton(`room-${key}:${v}`,v?chip(v):'Sin',`chipbtn${v?'':' no-trips'}`,`aria-label="${v?money(v):'Sin Trips'}"`)
+    ).join('')}</div></fieldset>`;
+  }
+  modal(`Tu apuesta · Mano #${pad(round+1)}`,`<form class="room-stakes" id="room-stakes" data-round="${round}">
+    ${rack('ante','Ante','El Blind se iguala automáticamente.',chips)}
+    ${rack('trips','Trips','Opcional',[0,...chips])}
+    <div class="receipt" id="bet-summary" aria-live="polite"></div><small class="bad" id="bet-warning" role="alert"></small>
+    <div class="room-row">${idButton('close','Cancelar','secondary')}<button class="primary" type="submit">Estoy listo</button></div>
+    </form>`);
+  updateRoomBet();
+}
+function updateRoomBet(){
+  const form=$('room-stakes');
+  if(!$('modal').open||!form)return;
+  if(+form.dataset.round!==room.round||room.closed){$('modal').close();return;}
+  for(const btn of form.querySelectorAll('.chipbtn')){
+    const [key,v]=btn.dataset.cmd.slice(5).split(':'),on=draftBet[key]===+v;
+    btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on);
+  }
+  const total=amount(draftBet),missing=total-room.me.funds;
+  $('bet-summary').innerHTML=`<div>Ante + Blind<b>${money(draftBet.ante)} + ${money(draftBet.ante)}</b></div>
+    <div>Trips<b>${money(draftBet.trips)}</b></div><div>Total inicial<b>${money(total)} MXN</b></div>`;
+  $('bet-warning').textContent=!connection.live?'Reconectando…':missing>0?`Te faltan ${money(missing)}. Elige menos fichas o recarga.`:'';
+  form.querySelector('[type=submit]').disabled=!connection.live||missing>0||!!room.me.bet;
 }
 function roomHand(){
   const h=room.hand,{me}=room,own=room.seats.find(s=>s.id===me.id).hand;
-  const x=me.result,done=h.stage===3;
-  const display={...own,p:own?.cards||[],board:h.board,d:h.dealer};
+  const x=me.result,done=h?.stage===3,best=x?bestFive(own.cards.concat(h.board)):[];
+  const dealer=done?h.dealer.map(c=>face(c)).join(''):back+back;
+  const board=h?`<div class="board">${Array.from({length:5},(_,i)=>i<h.board.length?face(h.board[i],best.includes(h.board[i])?'lit':''):`<div class="empty-card">${spade}</div>`).join('')}</div>`:
+    `<div class="arena-intro"><h2>${room.seats.length===1?'Invita a tus amigos':'Preparen sus apuestas'}</h2><small>${room.seats.length===1?'Comparte el enlace o el código de la mesa.':'Cada quien juega contra el crupier.'}</small></div>`;
   const decision=me.pending?`<div class="turn"><div class="turn-info"><strong>Tu turno</strong><small>Al vencer: ${h.stage===2?'Fold':'Check'}</small></div>
     <div class="actions">${actionSets[h.stage].map(a=>idButton('room-act:'+a,`<span>${actionName(a)}</span><small>${a>0?money(a*own.ante):a===0?'Pasar':'Retirarte'}</small>`,a===-1?'fold':a===0?'secondary':a===3?'mid':'primary')).join('')}</div></div>`:
-    `<p class="room-note">${!own?'No participas en esta mano.':done?`<b class="${tone(x.net)}">${outcome({result:x})} · Neto ${signed(x.net)}</b><br>Ante ${signed(x.ante)} · Blind ${signed(x.blind)} · Play ${signed(x.mainPlay)} · Trips ${signed(x.trips)}`:
-      `${actionName(own.play??0)}${own.auto?' automático':''} · ${own.play>0?'Tu apuesta ya está cerrada.':'Esperando al resto de la mesa.'}`}</p>`;
-  return `<section class="table-panel"><div class="stagebar"><span class="serial">#${pad(room.round)} · ${done?'Cierre':stages[h.stage]}</span>
+    !h||done?'':`<p class="room-note">${!own?'Entras en la siguiente mano.':own.play>0?'Tu Play ya está cerrado.':'Esperando al resto de la mesa.'}</p>`;
+  const result=own?`<div class="room-result"><div>${x?`<b class="${tone(x.net)}">${outcome({result:x})} · ${signed(x.net)}</b>
+    <details><summary>${handName(own.cards.concat(h.board))} · Desglose</summary>Crupier: ${handName(h.dealer.concat(h.board))}<br>Ante ${signed(x.ante)} · Blind ${signed(x.blind)} · Play ${signed(x.mainPlay)} · Trips ${signed(x.trips)}</details>`:
+    `<b>${handName(own.cards.concat(h.board))}</b><small>Ante y Blind ${money(own.ante)} c/u${own.trips?' · Trips '+money(own.trips):''}</small>`}</div>
+    ${own.shown?'<small class="good">Cartas visibles</small>':idButton('room-show','Mostrar mis dos cartas','soft','title="Visibles para todos hasta la próxima mano"')}</div>`:'';
+  return `<section class="table-panel"><div class="stagebar"><span class="serial">#${pad(room.round||1)} · ${!h?'Apuestas':done?'Cierre':stages[h.stage]}</span>
     <span id="room-clock" role="timer"></span>${idButton('payout',icon('list',16)+' Pagos','quiet')}</div>
-    <div class="table-holder"><div class="rim"><div class="felt"><div class="trim"></div>${activeTable(display,true)}</div></div></div>
-    ${decision}${own?`<div class="room-row">${own.shown?'<span class="good">Tus dos cartas están visibles para la mesa.</span>':
-      idButton('room-show','Mostrar mis dos cartas','soft')+'<small>Visibles para todos hasta la próxima mano.</small>'}</div>`:''}</section>`;
+    <div class="room-arena"><div class="rim"><div class="felt"><div class="trim"></div></div></div>
+      <div class="dealer-zone"><div class="seat-label">Crupier</div><div class="pair">${dealer}</div></div>
+      ${board}${roomSeats(best)}</div>
+    ${decision}${result}${!h||done?roomBets():''}</section>`;
 }
 function roomCoach(){
   const {me}=room,prev=me.steps?.at(-1);
@@ -1347,10 +1474,8 @@ function renderRoom(){
   $('room-title').innerHTML=`<h1>Mesa <code>${room.code}</code></h1>
     ${room.closed?'':idButton('room-copy','Copiar enlace','secondary')}<small>${room.seats.length}/6 · ${room.seconds} s por etapa</small>
     <span class="push ${connection.live?'good':'bad'}" role="status">${connection.live?room.closed?'Sesión terminada':'En línea':'Reconectando…'}</span>`;
-  const between=!room.hand||room.hand.stage===3;
   $('room-game').innerHTML=room.closed?roomRanking():
-    `${room.hand?roomHand():'<p>Comparte el enlace o el código. Se necesitan al menos dos jugadores listos para repartir.</p>'}
-    ${roomSeats()}${between?roomBets():''}<div class="bottomline"><small>Solo fichas ficticias · MXN</small><b>Neto de juego ${signed(room.me.net)}</b></div>`;
+    `${roomHand()}<div class="bottomline"><small>Solo fichas ficticias · MXN</small><b>Neto de juego ${signed(room.me.net)}</b></div>`;
   $('room-coach').hidden=room.closed;
   $('room-coach').innerHTML=room.closed?'':roomCoach();
   const log=$('messages'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<24;
@@ -1361,7 +1486,7 @@ function renderRoom(){
     if(atBottom)log.scrollTop=log.scrollHeight;
   }
   $('room-chat').hidden=room.closed;
-  roomNotice(roomError);tickRoom();
+  roomNotice(roomError);tickRoom();updateRoomBet();
 }
 function setInvite(code){
   history.replaceState(null,'',location.pathname+location.search+(code?'#mesa='+code:''));
@@ -1382,7 +1507,7 @@ function connectRoom(code,name,seconds){
   try{saved=code&&sessionStorage.getItem(seatStore(code));}
   catch(e){roomNotice('Activa el almacenamiento de la pestaña para poder reconectar.');return;}
   const secret=saved||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
-  roomError='';draftBet={ante:100,trips:0};
+  roomError='';
   const c=connection={code,name,seconds,secret,resume:!!saved,live:false,delay:700,offset:0};
   c.clock=setInterval(tickRoom,250);
   render();openRoom(c);
@@ -1428,9 +1553,8 @@ function openRoom(c){
       catch(err){warn('No se pudo guardar el asiento. No recargues esta pestaña. '+err.message);}
     }
     const dealt=room&&data.round>room.round&&data.me.pending;
-    if(data.closed&&!room?.closed)$('modal').close();
+    if(dealt||data.closed&&!room?.closed)$('modal').close();
     c.live=true;c.delay=700;c.offset=data.now-Date.now();room=data;
-    if(room.me.bet)draftBet=room.me.bet;
     render();
     if(dealt&&$('room-clock').getBoundingClientRect().top<0)$('room-game').scrollIntoView();
   };
@@ -1468,6 +1592,9 @@ function roomCommand(key,n){
     case 'room-finish':
       modal('Finalizar sesión',`<p>Se cerrará la mesa para todos y se mostrará la clasificación final.</p>${idButton('room-end','Finalizar para todos','primary')}`);break;
     case 'room-end':$('modal').close();sendRoom('finish');break;
+    case 'room-change':openRoomBet();break;
+    case 'room-repeat':sendRoom('repeat');break;
+    case 'room-ante':case 'room-trips':draftBet[key.slice(5)]=n;updateRoomBet();break;
     case 'room-coach':sendRoom('coach',{enabled:!room.me.coach});break;
     case 'room-act':{
       const bet=room.seats.find(s=>s.id===room.me.id).hand;
@@ -1479,7 +1606,7 @@ function roomCommand(key,n){
       }else sendRoom('act',{a:n});
       break;
     }
-    case 'room-show':case 'room-unready':case 'room-hint':case 'room-deal':sendRoom(key.slice(5));break;
+    case 'room-show':case 'room-hint':sendRoom(key.slice(5));break;
   }
 }
 function roomSubmit(form){
@@ -1495,14 +1622,11 @@ function roomSubmit(form){
     case 'room-funds':
       if(sendRoom('refill',{amount:f.amount.valueAsNumber,seq:room.me.refills}))$('modal').close();
       break;
-    case 'room-bets':sendRoom('ready',{ante:Number(f.ante.value),trips:Number(f.trips.value)});break;
+    case 'room-stakes':
+      if(+form.dataset.round===room.round&&!room.me.bet&&amount(draftBet)<=room.me.funds&&sendRoom('ready',draftBet))$('modal').close();
+      break;
   }
 }
-document.addEventListener('change',e=>{
-  if(e.target.form?.id!=='room-bets')return;
-  draftBet[e.target.name]=Number(e.target.value);
-  $('room-bets').querySelector('button').textContent='Estoy listo · '+money(amount(draftBet));
-});
 window.addEventListener('offline',()=>{
   if(room)connection.drop();
 });
