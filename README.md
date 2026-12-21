@@ -4,7 +4,7 @@
 
 **Individual:** basta abrir `index.html`, incluso sin internet. El historial, las sesiones y el saldo individual siguen en el almacenamiento local del navegador. No se envían al servidor.
 
-**En línea:** GitHub Pages sirve el mismo archivo. Las mesas necesitan, además, un Worker de Cloudflare con Durable Objects SQLite y WebSockets. El archivo del repositorio no apunta a una cuenta de Cloudflare por defecto. Hasta configurar el destino, `connect-src 'none'` impide conexiones y la pestaña **En línea** avisa que falta el servidor.
+**En línea:** GitHub Pages sirve el mismo archivo. Las mesas se comunican por WebSocket con `wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev`, un Worker de Cloudflare con Durable Objects SQLite. El servidor acepta solicitudes de la aplicación en el origen de Pages, no visitas directas desde la barra de direcciones. La CSP solo permite conexiones al Worker configurado.
 
 ## Jugar con amigos
 
@@ -38,12 +38,12 @@ La prueba usa clientes WebSocket independientes contra Wrangler, espera tres ala
 
 ## Activación en Cloudflare y GitHub Pages
 
-Estos son pasos de publicación **manuales**. Vincular GitHub a Cloudflare no crea el Worker ni activa el multijugador por sí solo.
+El dominio de esta instalación ya está configurado. Los siguientes pasos son para publicar actualizaciones o configurar una instalación propia. Vincular GitHub a Cloudflare no crea el Worker ni activa el multijugador por sí solo.
 
 1. En **Workers & Pages** de Cloudflare confirma la cuenta, el plan **Workers Free**, los [límites de Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) y tu subdominio `workers.dev`. No se necesita contratar un plan ni crear una base D1. No actives despliegues automáticos sobre la rama de desarrollo.
 2. Desde la raíz de la revisión que quieras publicar, con `npm ci` ejecutado, usa `npx wrangler login` y `npx wrangler whoami` para confirmar la cuenta. `npx wrangler deploy --dry-run` solo compila. Verifica `APP_ORIGIN` en `wrangler.toml`: para este sitio es `https://lgutierrez-intl.github.io`, **sin** ruta ni barra final. Si cambia el dominio del sitio, actualiza el origen exacto y vuelve a desplegar el Worker.
 3. Solo al autorizar la publicación, ejecuta `npx wrangler deploy`. La migración `v1` crea la clase SQLite `Table` con el enlace `TABLES`. Conserva esa migración en actualizaciones. Copia el origen HTTPS real que devuelve Wrangler y cambia únicamente `https` por `wss` para el siguiente paso.
-4. Ejecuta `npm run configure -- wss://ultimate-texas-teacher.TU-SUBDOMINIO.workers.dev` sustituyendo el ejemplo por el host real en minúsculas, sin ruta. Esto cambia juntos `TABLE_ENDPOINT` y `connect-src` en `index.html` y no admite comodines. Revisa el diff; no pongas tokens, claves de asiento ni credenciales en el HTML. `npm run configure -- off` desactiva la conexión en el archivo sin cambiar el Worker.
+4. Si cambia el destino, ejecuta `npm run configure -- wss://ultimate-texas-teacher.TU-SUBDOMINIO.workers.dev` sustituyendo el ejemplo por el host real en minúsculas, sin ruta. Esto cambia juntos `TABLE_ENDPOINT` y `connect-src` en `index.html` y no admite comodines. Revisa el diff; no pongas tokens, claves de asiento ni credenciales en el HTML. `npm run configure -- off` desactiva la conexión en el archivo sin cambiar el Worker.
 5. Publica el `index.html` configurado en la fuente de Pages del repositorio (**Settings → Pages**, rama `main`, raíz si se publica desde rama). Conserva la ruta del sitio para no cambiar el acceso al guardado individual. Abre el sitio HTTPS desde dos dispositivos, crea una mesa y comprueba el enlace, una mano y la reconexión. Si el navegador rechaza el WebSocket, revisa el origen de Pages, el destino `wss` y la CSP antes de cambiar permisos.
 
 ## Implementación
