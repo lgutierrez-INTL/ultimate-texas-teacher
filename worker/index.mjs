@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { command, dealIfReady, enter, expire, newTable, snapshot, TableError } from './table.mjs';
+import { command, dealIfReady, enter, expire, newTable, SeatExpired, snapshot, syncReservations, TableError } from './table.mjs';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const lifetime = 24 * 60 * 60 * 1000;
@@ -88,7 +88,8 @@ export class Table extends DurableObject {
         return;
       }
       const timedOut = t && expire(t, now);
-      let membershipChanged = ws && raw === undefined;
+      const reservationsChanged = t && syncReservations(t, new Set(clients.values()), now);
+      let membershipChanged = reservationsChanged || (ws && raw === undefined);
       let changed = timedOut, notify = timedOut || membershipChanged, privateUpdate = false;
       if (ws && raw !== undefined && ws.readyState === WebSocket.OPEN) {
         try {
@@ -114,23 +115,24 @@ export class Table extends DurableObject {
           } else {
             if (!t || !clients.has(ws)) throw new TableError('Asiento no disponible.');
             command(t, info.id, msg, new Set(clients.values()), now);
-            privateUpdate = !timedOut && ['coach', 'hint', 'refill'].includes(msg.type);
+            privateUpdate = !timedOut && !membershipChanged && ['coach', 'hint', 'refill'].includes(msg.type);
           }
           changed = notify = true;
         } catch (err) {
           if (!(err instanceof TableError)) throw err;
           if (clients.has(ws)) ws.send(JSON.stringify({ type: 'error', message: err.message }));
-          else ws.close(4003, err.message);
+          else ws.close(err instanceof SeatExpired ? 4004 : 4003, err.message);
         }
       }
       if (t) {
         if (membershipChanged && dealIfReady(t, new Set(clients.values()), now)) changed = notify = true;
         if (changed && !t.closed) t.expires = now + lifetime;
-        next = Math.min(next, t.hand?.deadline ?? t.expires);
+        next = Math.min(next, t.expires, t.hand?.deadline ?? Infinity);
+        if (!t.closed) for (const s of t.seats) next = Math.min(next, s.releaseAt ?? Infinity);
       }
       // KV and the alarm share the SQLite-backed Durable Object transaction.
       await storage.transaction(async tx => {
-        if (t && changed) await tx.put('table', t);
+        if (t && (changed || reservationsChanged)) await tx.put('table', t);
         if (next === Infinity) await tx.deleteAlarm();
         else if (await tx.getAlarm() !== next) await tx.setAlarm(next);
       });

@@ -16,7 +16,11 @@
 
 Tu puesto queda abajo, al centro. En los demás ves el nombre, estado, importe y las cartas que decidan mostrar. Entre manos, **Repetir apuesta** te deja listo en un toque con tu último Ante, Blind y Trips, sin repetir Play. **Cambiar** retira tu confirmación y abre las fichas. Cancelar te deja sin confirmar; no se descuenta dinero hasta el reparto.
 
-Conserva la pestaña: si pierdes internet, el cliente vuelve a conectarse automáticamente. Si recargas la página, recupera tu asiento con una clave privada de esa pestaña (`sessionStorage`), **no** con el nombre ni con la invitación. Cerrar la pestaña o borrar sus datos puede hacerte perder el acceso. Al salir, el asiento se reserva hasta el fin de la sesión; hay seis lugares en total. El primer asiento conectado en orden de ingreso ejerce de anfitrión. El reloj no se detiene por desconexiones.
+**Desconexiones:** el servidor reserva tu asiento durante **2 minutos continuos** desde que detecta que saliste o perdiste la conexión. Si vuelves antes, recuperas tu lugar y saldo; la próxima desconexión inicia otro plazo completo. Si sigues conectado, no pierdes el asiento por dejar de interactuar. El primer jugador conectado en orden de ingreso ejerce de anfitrión.
+
+Conserva la pestaña para que el navegador pueda reconectarse automáticamente con su clave privada (`sessionStorage`). El nombre, la invitación, el dispositivo y la red no identifican tu asiento. Cerrar la pestaña o borrar sus datos puede hacerte perder el acceso.
+
+Al vencer la reserva se libera el nombre y uno de los seis lugares. Puedes volver a unirte como jugador nuevo, sin heredar saldo ni cartas. Si hay una mano en curso, el reloj y la liquidación del participante anterior siguen su curso y el nuevo entra en la siguiente mano. Los mensajes y los resultados de quienes jugaron conservan su autor, identificado con «salió» en caso de retiro por desconexión.
 
 ## Desarrollo y pruebas locales
 
@@ -36,7 +40,7 @@ Con ambos procesos activos, ejecuta en una tercera terminal:
 npm run test:live
 ```
 
-La prueba usa clientes WebSocket independientes contra Wrangler, espera tres alarmas reales y abre contextos aislados de Edge con Playwright. Cubre también una partida sin red desde el archivo. Para usar Chrome instalado, define `BROWSER_CHANNEL=chrome`. Detén los dos servidores con `Ctrl+C`. `.wrangler/` contiene el estado local y no se versiona.
+La prueba usa clientes WebSocket independientes contra Wrangler y abre contextos aislados de Edge con Playwright. Tarda más de dos minutos porque espera las alarmas reales de las etapas y de la reserva de asiento sin actividad. Cubre también una partida sin red desde el archivo. Para usar Chrome instalado, define `BROWSER_CHANNEL=chrome`. Detén los dos servidores con `Ctrl+C`. `.wrangler/` contiene el estado local y no se versiona.
 
 ## Activación en Cloudflare y GitHub Pages
 
@@ -52,6 +56,8 @@ El dominio de esta instalación ya está configurado. Los siguientes pasos son p
 
 `scripts/rules.mjs` extrae el bloque marcado en `index.html` antes de compilar el Worker y ejecutar las pruebas. Edita ahí las reglas compartidas, no en `worker/rules.generated.mjs`. Ambos modos usan el mismo muestreo sin reemplazo con Web Crypto, evaluador, pagos y estrategia avanzada.
 
-Cada código dirige a un Durable Object. Guarda el estado y el vencimiento de la mano en almacenamiento transaccional sobre SQLite. La alarma funciona aunque nadie esté conectado; al procesar mensajes también se valida el vencimiento. El servidor asocia el asiento al socket, guarda solo el resumen SHA-256 de la clave de reanudación y envía una vista específica por jugador. La clave se presenta en el primer mensaje del WebSocket, nunca en la URL. No hay cuentas ni recuperación de clave por nombre.
+Cada código dirige a un Durable Object. Su alarma se programa con el vencimiento más próximo entre los accesos pendientes, la etapa, las reservas y la mesa, en la misma transacción SQLite que el estado. Funciona aunque nadie esté conectado. Antes de admitir una conexión también se revisan las reservas vencidas. En mesas anteriores, un asiento desconectado sin marca de tiempo recibe los 120 segundos completos desde la primera detección. Los identificadores de jugador no se reutilizan al liberar plazas.
+
+El servidor asocia el asiento al socket, guarda solo el resumen SHA-256 de la clave de reanudación y envía una vista específica por jugador. La clave se presenta en el primer mensaje del WebSocket, nunca en la URL. No hay cuentas ni recuperación de clave por nombre.
 
 El chat conserva los últimos 40 mensajes de hasta 240 caracteres para toda la mesa. No envíes información privada. La sesión se elimina tras 24 horas sin actividad; finalizarla descarta la mano y deja la clasificación disponible para los participantes hasta el vencimiento.

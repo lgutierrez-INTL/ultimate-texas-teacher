@@ -3,6 +3,9 @@ import {
 } from './rules.generated.mjs';
 
 export class TableError extends Error {}
+export class SeatExpired extends TableError {}
+const reservation = 120_000;
+
 function requireMove(valid, message) {
   if (!valid) throw new TableError(message);
 }
@@ -17,18 +20,21 @@ function text(value, limit) {
 
 export function newTable(code, seconds) {
   requireMove(Number.isInteger(seconds) && seconds >= 5 && seconds <= 180, 'Elige de 5 a 180 segundos.');
-  return { code, seconds, seats: [], chat: [], round: 0, hand: null, closed: false };
+  return { code, seconds, seats: [], nextId: 1, chat: [], round: 0, hand: null, closed: false };
 }
 
 export function enter(t, key, hello) {
   const existing = t.seats.find(s => s.key === key);
-  if (existing) return existing.id;
-  requireMove(!hello.resume, 'No se pudo recuperar tu asiento. Revisa la invitación.');
+  if (existing) {
+    delete existing.releaseAt;
+    return existing.id;
+  }
+  if (hello.resume) throw new SeatExpired('La reserva de tu asiento venció. Vuelve a entrar como jugador nuevo.');
   requireMove(!t.closed, 'Esta sesión ya terminó.');
   requireMove(t.seats.length < 6, 'La mesa ya tiene seis jugadores.');
   const name = text(hello.name, 20);
   requireMove(!t.seats.some(s => s.name.toLowerCase() === name.toLowerCase()), 'Ese nombre ya está ocupado.');
-  const id = t.seats.length + 1;
+  const id = t.nextId++;
   t.seats.push({
     id, key, name, funds: DEFAULT_BANK, net: 0, hands: 0, good: 0, count: 0,
     coach: true, bet: null, refills: 0, lastChat: 0
@@ -36,6 +42,42 @@ export function enter(t, key, hello) {
   return id;
 }
 
+// Reconcile before admitting a socket, even if its hello beats a delayed alarm.
+export function syncReservations(t, online, now) {
+  if (t.closed) return false;
+  // Older tables have consecutive IDs and no recorded disconnect times.
+  t.nextId ??= t.seats.length + 1;
+  let changed = false;
+  for (const s of t.seats) {
+    if (online.has(s.id)) {
+      if (s.releaseAt !== undefined) {
+        delete s.releaseAt;
+        changed = true;
+      }
+    } else if (s.releaseAt === undefined) {
+      s.releaseAt = now + reservation;
+      changed = true;
+    } else if (now >= s.releaseAt) {
+      const { id, name, funds, net, hands, good, count } = s;
+      for (const m of t.chat) if (m.id === id) m.name = name;
+      // The hand still owns its cards and decisions, but the seat key is gone.
+      if (hands || t.hand?.players.some(p => p.id === id)) {
+        (t.departed ??= []).push({ id, name, funds, net, hands, good, count });
+      }
+      t.seats = t.seats.filter(seat => seat.id !== id);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function activeSeat(t, id) {
+  const s = t.seats.find(seat => seat.id === id);
+  requireMove(s, 'Asiento no disponible.');
+  return s;
+}
+
+const participant = (t, id) => t.seats.find(s => s.id === id) ?? t.departed?.find(s => s.id === id);
 const host = (t, online) => t.seats.find(s => online.has(s.id))?.id;
 const pending = (h, p) => h.stage < 3 && p.play === null && p.steps.length === h.stage;
 
@@ -73,7 +115,7 @@ export function dealIfReady(t, online, now) {
 }
 
 function decide(t, p, a, auto) {
-  const h = t.hand, s = t.seats[p.id - 1];
+  const h = t.hand, s = participant(t, p.id);
   requireMove(pending(h, p) && actionSets[h.stage].includes(a), 'Esa jugada ya no está disponible.');
   const cost = Math.max(0, a) * p.ante;
   requireMove(cost <= s.funds, 'Saldo insuficiente para Play. Recarga o elige otra jugada.');
@@ -95,7 +137,7 @@ function advance(t, now) {
   h.stage = 3;
   h.deadline = null;
   for (const p of h.players) {
-    const s = t.seats[p.id - 1];
+    const s = participant(t, p.id);
     p.result = settle({ ...p, board: h.board, d: h.d }, p.play);
     s.funds += (2 + Math.max(0, p.play)) * p.ante + p.trips + p.result.net;
     s.net += p.result.net;
@@ -117,7 +159,7 @@ export function expire(t, now) {
 }
 
 export function command(t, id, msg, online, now) {
-  const s = t.seats[id - 1], h = t.hand, p = h?.players.find(x => x.id === id);
+  const s = activeSeat(t, id), h = t.hand, p = h?.players.find(x => x.id === id);
   requireMove(!t.closed, 'La sesión ya terminó.');
   requireMove(msg.round === t.round, 'La mesa cambió de mano.');
   switch (msg.type) {
@@ -183,13 +225,13 @@ export function command(t, id, msg, online, now) {
 
 function ranking(t) {
   const precision = s => s.count ? s.good / s.count : -1;
-  return t.seats.map(({ id, name, good, count, hands, net }) => ({ id, name, good, count, hands, net }))
+  return t.seats.concat(t.departed ?? []).map(({ id, name, good, count, hands, net }) => ({ id, name, good, count, hands, net }))
     .sort((a, b) => precision(b) - precision(a) || b.count - a.count || a.id - b.id);
 }
 
 // Allowlist the wire format. Never serialize the stored table, even for the host.
 export function snapshot(t, id, online, now) {
-  const h = t.hand, s = t.seats[id - 1], done = h?.stage === 3;
+  const h = t.hand, s = activeSeat(t, id), done = h?.stage === 3;
   const mine = h?.players.find(p => p.id === id);
   const me = {
     id, funds: s.funds, net: s.net, refills: s.refills, bet: s.bet, coach: s.coach,

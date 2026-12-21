@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newTable, enter, command, dealIfReady, expire, snapshot, TableError } from '../worker/table.mjs';
+import { newTable, enter, command, dealIfReady, expire, SeatExpired, snapshot, syncReservations, TableError } from '../worker/table.mjs';
 import { advancedDecision, plays, settle } from '../worker/rules.generated.mjs';
 
-function fixture(n = 2) {
-  const t = newTable('ABCDEFGHJK', 10), online = new Set();
+function fixture(n = 2, seconds = 10) {
+  const t = newTable('ABCDEFGHJK', seconds), online = new Set();
   const add = i => online.add(enter(t, 'key' + i, { name: 'Jugador ' + i }));
   for (let i = 1; i <= n; i++) add(i);
   const send = (id, type, fields = {}) => command(t, id, {
@@ -16,6 +16,96 @@ function fixture(n = 2) {
   }
   return { t, online, add, send, view, deal };
 }
+
+test('mesas anteriores: cada desconexión continua reserva exactamente 120 segundos', () => {
+  const { t, online, send, view } = fixture(6);
+  delete t.nextId;
+  send(6, 'refill', { amount: 700, seq: 0 });
+  send(6, 'ready', { ante: 25, trips: 10 });
+  send(6, 'chat', { text: 'Me desconecto' });
+  online.delete(6);
+  const start = 500000;
+  syncReservations(t, online, start);
+  syncReservations(t, online, start + 119999);
+  assert.throws(() => enter(t, 'extra', { name: 'Otra persona' }), /seis jugadores/);
+  assert.equal(enter(t, 'key6', { resume: true }), 6);
+  online.add(6);
+  syncReservations(t, online, start + 120000);
+  assert.equal(view(6).me.funds, 1700);
+  assert.deepEqual(view(6).me.bet, { ante: 25, trips: 10 });
+  online.delete(6);
+  const again = start + 150000;
+  syncReservations(t, online, again);
+  syncReservations(t, online, again + 119999);
+  assert.equal(view(1).seats.length, 6);
+  syncReservations(t, online, again + 120000);
+  assert.equal(view(1).seats.length, 5);
+  assert.throws(() => enter(t, 'key6', { resume: true }), SeatExpired);
+  assert.throws(() => view(6), TableError);
+  assert.throws(() => send(6, 'unready'), TableError);
+  const next = enter(t, 'nuevo', { name: 'Jugador 6' });
+  assert.equal(next, 7);
+  online.add(next);
+  syncReservations(t, online, again + 900000);
+  assert.equal(view(next).seats.length, 6);
+  assert.equal(view(next).me.funds, 1000);
+  assert.equal(view(next).me.bet, null);
+  assert.equal(view(next).chat[0].name, 'Jugador 6');
+  assert.equal(view(next).chat[0].id, 6);
+  send(1, 'finish');
+  assert.equal(view(next).ranking.length, 6);
+  assert.ok(!view(next).ranking.some(s => s.id === 6));
+});
+
+test('la plaza se reutiliza durante la mano, pero el reloj y el pago pertenecen a quien salió', () => {
+  const { t, online, deal, send, view } = fixture(3, 180);
+  send(1, 'refill', { amount: 500, seq: 0 });
+  deal();
+  const initial = t.hand;
+  send(2, 'act', { a: 4 });
+  send(3, 'act', { a: 3 });
+  online.delete(1);
+  online.delete(3);
+  syncReservations(t, online, 2000);
+  syncReservations(t, online, 122000);
+  assert.deepEqual(view(2).seats.map(s => s.id), [2]);
+  assert.equal(view(2).host, 2);
+  assert.equal(view(2).hand.deadline, 181000);
+  const id = enter(t, 'nueva', { name: 'Jugador 1' });
+  online.add(id);
+  assert.equal(id, 4);
+  assert.equal(view(id).me.pending, false);
+  assert.equal(view(id).me.lastBet, null);
+  assert.ok(view(id).seats.every(s => !s.hand?.cards));
+  assert.throws(() => send(id, 'act', { a: 4 }), TableError);
+  assert.throws(() => send(id, 'show'), TableError);
+  assert.throws(() => send(id, 'finish'), TableError);
+  expire(t, 541000);
+  assert.deepEqual(initial.players.map(p => p.steps.map(s => s.a)), [[0,0,-1],[4],[3]]);
+  assert.ok(initial.players[0].steps.every(s => s.auto));
+  assert.equal(expire(t, 999999), false);
+  assert.equal(view(id).me.funds, 1000);
+  assert.equal(view(id).me.net, 0);
+  assert.equal(view(id).me.result, undefined);
+  send(id, 'ready', { ante: 10, trips: 0 });
+  send(2, 'repeat');
+  assert.equal(t.round, 2);
+  assert.deepEqual(t.hand.players.map(p => p.id), [2,4]);
+  assert.equal(view(id).me.funds, 980);
+  for (const i of online) send(i, 'act', { a: 4 });
+  send(2, 'finish');
+  const final = view(id);
+  assert.equal(final.ranking.length, 4);
+  for (const p of [initial.players[0], initial.players[2]]) {
+    const row = final.ranking.find(s => s.id === p.id);
+    assert.equal(row.hands, 1);
+    assert.equal(row.count, p.steps.length);
+    assert.equal(row.net, settle({ ...p, board: initial.board, d: initial.d }, p.play).net);
+  }
+  assert.equal(final.ranking.find(s => s.id === id).hands, 1);
+  assert.equal(final.ranking.find(s => s.id === id).net, final.me.net);
+  assert.doesNotMatch(JSON.stringify(final), /"key"|"releaseAt"|"cards"|"steps"|"departed"/);
+});
 
 test('apuestas, autoridad, capacidad, pagos y protección contra mensajes atrasados', () => {
   const { t, online, add, send, view, deal } = fixture(1);

@@ -245,6 +245,54 @@ test('saldo insuficiente al repetir y doble toque del último listo sin Play inv
   assert.equal(await a.locator('.turn .actions button').count(), 3);
 });
 
+test('la pestaña con reserva vencida puede volver como jugador nuevo sin reintentos', async t => {
+  const page = await pages(t), a = await page(390), b = await page(1280);
+  await a.goto(base);
+  await click(a, 'tab:amigos');
+  await a.fill('#room-create [name=player]', 'Ana <b>');
+  await a.click('#room-create button');
+  await a.waitForSelector('#room-bets');
+  const link = a.url();
+  await b.goto(link);
+  await b.fill('#room-join [name=player]', 'Beto');
+  await b.click('#room-join button');
+  await b.waitForSelector('#room-bets');
+  await a.fill('#room-chat input', 'Antes de salir');
+  await a.click('#room-chat button');
+  await b.waitForSelector('#messages p');
+  await click(a, 'room-exit');
+  await a.waitForSelector('#modal:has-text("2 minutos")');
+  await click(a, 'room-leave');
+  await b.waitForSelector('.room-seat.offline');
+  await b.waitForSelector('#room-title:has-text("1/6")', {timeout:135000});
+  await b.waitForSelector('#notice:has-text("Se liberó")');
+  assert.equal(await b.locator('.room-seat').count(), 1);
+  assert.equal(await b.innerText('#messages p'), 'Ana <b> · salió (#1): Antes de salir');
+  await b.waitForSelector('[data-cmd="room-finish"]');
+  await click(a, 'tab:amigos');
+  await click(a, 'room-return');
+  await a.waitForSelector('#room-error:has-text("venció")');
+  assert.equal(a.url(), link);
+  assert.equal(await a.locator('[data-cmd="room-return"]').count(), 0);
+  assert.equal(await a.evaluate(()=>sessionStorage.getItem(seatStore(inviteCode()))), null);
+  await a.reload();
+  await a.fill('#room-join [name=player]', 'Ana <b>');
+  await a.click('#room-join button');
+  await a.waitForSelector('.room-seat.self:has-text("Ana <b>")');
+  await b.waitForSelector('#room-title:has-text("2/6")');
+  await checkSeats(a, 2);
+  await checkSeats(b, 2);
+  await a.fill('#room-chat input', 'Nuevo ingreso');
+  await a.click('#room-chat button');
+  await b.waitForSelector('#messages p:nth-child(2)');
+  assert.deepEqual(await b.locator('#messages p').allTextContents(), [
+    'Ana <b> · salió (#1): Antes de salir', 'Ana <b>: Nuevo ingreso'
+  ]);
+  await click(b, 'room-finish');
+  await click(b, 'room-end');
+  await a.waitForSelector('.room-report');
+});
+
 test('seis puestos y nombres largos sin cruces de naipes, placas, crupier o controles', async t => {
   const page = await pages(t), a = await page(1280), seated = [a];
   await a.goto(base);

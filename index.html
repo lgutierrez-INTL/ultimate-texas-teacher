@@ -1069,7 +1069,7 @@ function guide(){
   modal('Cómo jugar',`<p>Práctica individual contra el crupier con una baraja de 52 cartas que se vuelve a mezclar en cada mano. Sin dinero real.</p>
     <h3>Jugar con amigos</h3><p>En <b>En línea</b>, crea una mesa privada y comparte el enlace o código. Elige tus fichas y confirma con <b>Estoy listo</b>. El reparto es automático cuando todos los conectados están listos (mínimo dos). Si llegas a media mano podrás entrar en la siguiente.</p>
     <p><b>Repetir apuesta</b> confirma tu último Ante, Blind y Trips, sin Play. <b>Cambiar</b> quita tu estado de listo y te permite elegir otro importe. No se descuenta nada hasta el reparto.</p>
-    <p>Deciden al mismo tiempo. Al vencer el reloj se aplica Check en preflop y flop, o Fold en river, solo si te toca decidir. Puedes mostrar tus dos cartas en cualquier momento, incluso después de Fold. Vuelven a estar ocultas en la siguiente mano. Conserva la pestaña para reconectar.</p>
+    <p>Deciden al mismo tiempo. Al vencer el reloj se aplica Check en preflop y flop, o Fold en river, solo si te toca decidir. Puedes mostrar tus dos cartas en cualquier momento, incluso después de Fold. Vuelven a estar ocultas en la siguiente mano. Conserva la pestaña para reconectar: tras 2 minutos seguidos sin conexión se libera tu asiento.</p>
     <h3>1 · Antes del reparto</h3><p>Selecciona Ante y una ficha. El Blind será igual. Para añadir la apuesta lateral, elige Trips y su importe. Las fichas fijan el monto, no lo suman. Repartir confirma las apuestas.</p>
     <h3>2 · Solo puedes apostar Play una vez</h3>
     <p><b>Preflop:</b> recibes dos cartas. Check o Play por 3× o 4× el Ante.<br>
@@ -1347,7 +1347,7 @@ function roomLobby(){
       <label>Código de invitación<input name="code" required maxlength="10" autocomplete="off" autocapitalize="characters" value="${validCode(code)?code:''}"></label>
       <button class="soft">Unirme</button></form>
       ${lastCode?idButton('room-return','Retomar '+lastCode,'secondary full space'):''}</section></div>
-    <p class="muted">El reloj es común. Si se acaba tu tiempo, haces Check en preflop y flop o Fold en river. Si ya hiciste Play no necesitas volver a decidir. Las cartas solo se muestran si su dueño lo elige.</p>`}</div>`;
+    <p class="muted">El reloj es común. Si se acaba tu tiempo, haces Check en preflop y flop o Fold en river. Si ya hiciste Play no necesitas volver a decidir. Las cartas solo se muestran si su dueño lo elige. Tras 2 minutos seguidos sin conexión, tu lugar queda libre.</p>`}</div>`;
 }
 const roomPlaces=[[],[],['north'],['west','east'],['west','north','east'],['sw','nw','ne','se'],['sw','nw','north','ne','se']];
 function roomSeats(best){
@@ -1362,7 +1362,7 @@ function roomSeats(best){
     const name=escapeText(s.name);
     return `<div class="room-seat ${position}${s.ready?' ready':''}${s.online?'':' offline'}">
       ${pair?`<div class="pair">${pair}</div>`:''}
-      <div class="seat-plate"><span class="seat-avatar" style="--hue:${[201,272,18,153,340,222][s.id-1]}" aria-hidden="true">${escapeText([...s.name][0].toUpperCase())}</span>
+      <div class="seat-plate"><span class="seat-avatar" style="--hue:${[222,201,272,18,153,340][s.id%6]}" aria-hidden="true">${escapeText([...s.name][0].toUpperCase())}</span>
       <div class="seat-info"><div class="seat-name"><b title="${name}">${name}</b>${self?'<i>Tú</i>':''}${s.id===room.host?`<span title="Anfitrión" aria-label="Anfitrión">${icon('shield',12)}</span>`:''}</div>
       <div class="seat-status"><span>${label}</span>${stake?`<b>${money(stake)}</b>`:''}</div></div></div></div>`;
   }).join('');
@@ -1440,7 +1440,7 @@ function roomCoach(){
 function roomRanking(){
   return `<section class="panel"><h2>Clasificación final</h2><table class="room-report">
     <thead><tr><th>Jugador</th><th>Precisión</th><th>Manos</th><th>Neto MXN</th></tr></thead>
-    <tbody>${room.ranking.map((s,i)=>`<tr><td>${i+1}. ${escapeText(s.name)}${s.id===room.me.id?' · tú':''}</td>
+    <tbody>${room.ranking.map((s,i)=>`<tr><td>${i+1}. ${escapeText(s.name)}${s.id===room.me.id?' · tú':room.seats.some(a=>a.id===s.id)?'':` · salió (#${s.id})`}</td>
       <td>${pct(s.good,s.count)}<small>${s.good}/${s.count}</small></td><td>${s.hands}</td><td class="${tone(s.net)}">${signed(s.net)}</td></tr>`).join('')}</tbody>
     </table><p>Gana la mayor precisión estratégica. En empate cuentan más decisiones y después el orden de llegada. Las recargas no son ganancias.</p>
     ${idButton('room-leave','Volver a individual','primary space')}</section>`;
@@ -1479,9 +1479,12 @@ function renderRoom(){
   $('room-coach').hidden=room.closed;
   $('room-coach').innerHTML=room.closed?'':roomCoach();
   const log=$('messages'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<24;
-  const last=room.chat.at(-1),latest=last?`${last.id}:${last.time}`:'empty';
+  const last=room.chat.at(-1),latest=last?`${last.id}:${last.time}:${room.seats.map(s=>s.id)}`:'empty';
   if(log.dataset.latest!==latest){
-    log.innerHTML=room.chat.map(m=>`<p><b>${escapeText(room.seats[m.id-1].name)}:</b> ${escapeText(m.text)}</p>`).join('')||'<small>Los mensajes son visibles para toda la mesa, incluso para quienes entren después.</small>';
+    log.innerHTML=room.chat.map(m=>{
+      const author=m.name?`${m.name} · salió (#${m.id})`:room.seats.find(s=>s.id===m.id).name;
+      return `<p><b>${escapeText(author)}:</b> ${escapeText(m.text)}</p>`;
+    }).join('')||'<small>Los mensajes son visibles para toda la mesa, incluso para quienes entren después.</small>';
     log.dataset.latest=latest;
     if(atBottom)log.scrollTop=log.scrollHeight;
   }
@@ -1540,7 +1543,16 @@ function openRoom(c){
   ws.onopen=()=>{
     if(current())ws.send(JSON.stringify({type:'hello',name:c.name,seconds:c.seconds,secret:c.secret,resume:c.resume}));
   };
-  ws.onclose=e=>lost([4001,4003].includes(e.code)?e.reason||'Acceso no disponible.':'');
+  ws.onclose=e=>{
+    if(!current())return;
+    if(e.code===4004){
+      try{sessionStorage.removeItem(seatStore(c.code));}
+      catch(err){warn('No se pudo borrar la reserva vencida. Abre la invitación en otra pestaña.');}
+      if(lastCode===c.code)lastCode='';
+      setInvite(c.code);
+    }
+    lost([4001,4003,4004].includes(e.code)?e.reason||'Acceso no disponible.':'');
+  };
   ws.onmessage=e=>{
     if(!current())return;
     heartbeat();
@@ -1553,9 +1565,11 @@ function openRoom(c){
       catch(err){warn('No se pudo guardar el asiento. No recargues esta pestaña. '+err.message);}
     }
     const dealt=room&&data.round>room.round&&data.me.pending;
+    const gone=room?.seats.filter(s=>!data.seats.some(a=>a.id===s.id));
     if(dealt||data.closed&&!room?.closed)$('modal').close();
     c.live=true;c.delay=700;c.offset=data.now-Date.now();room=data;
     render();
+    if(gone?.length)flash(`Se liberó el lugar de ${gone.map(s=>s.name).join(', ')} tras 2 minutos sin conexión.`);
     if(dealt&&$('room-clock').getBoundingClientRect().top<0)$('room-game').scrollIntoView();
   };
 }
@@ -1569,7 +1583,7 @@ function sendRoom(type,fields={}){
 }
 function roomCommand(key,n){
   if(key==='room-exit'&&room&&!room.closed){
-    modal('Salir de la mesa',`<p>Tu asiento queda reservado en esta pestaña. El reloj sigue corriendo aunque salgas.</p>${idButton('room-leave','Volver a individual','secondary')}`);
+    modal('Salir de la mesa',`<p>Puedes volver desde esta pestaña antes de que pasen 2 minutos sin conexión. Después se libera tu lugar y tendrás que entrar como jugador nuevo. El reloj sigue corriendo aunque salgas.</p>${idButton('room-leave','Volver a individual','secondary')}`);
     return;
   }
   if(key==='room-leave'||key==='room-exit'){

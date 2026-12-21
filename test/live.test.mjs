@@ -14,8 +14,8 @@ async function client(t, name, code, secret, seconds = 30) {
     if (data.type === 'state') c.state = data;
     c.messages.push(data);
   });
-  c.wait = async match => {
-    const signal = AbortSignal.timeout(9000);
+  c.wait = async (match, timeout = 9000) => {
+    const signal = AbortSignal.timeout(timeout);
     while (!c.state || !match(c.state)) await once(ws, 'message', { signal });
     return c.state;
   };
@@ -126,7 +126,7 @@ test('seis clientes: identidad, privacidad del protocolo, reingreso, chat y cier
   assert.deepEqual(c.state.seats[1].hand.cards, other);
   await c.send('act', { id: 1, a: 0 }, true);
   await c.send('ready', { ante: 25, trips: 0 }, true);
-  await assert.rejects(client(t, 'A', code, randomBytes(32).toString('hex')), /4003/);
+  await assert.rejects(client(t, 'A', code, randomBytes(32).toString('hex')), /4004/);
   a.ws.terminate();
   await b.wait(s => !s.seats[0].online);
   assert.equal(b.state.host, 2);
@@ -234,4 +234,45 @@ test('sin sockets abiertos, la mesa conserva la mano y no reinicia el plazo al v
   assert.equal(state.hand.deadline, start.hand.deadline + 5000);
   assert.equal(state.me.steps[0].auto, true);
   assert.equal(state.me.funds, start.me.funds);
+});
+
+test('alarma sin actividad: libera una plaza a los 120 s y conserva jugadores, chat y clasificación', { timeout: 155000 }, async t => {
+  const a = await client(t, 'Ana', undefined, undefined, 5);
+  const { code } = a.state, others = [];
+  for (const name of ['Beto','Caro','Dani','Elena','Fer']) others.push(await client(t, name, code));
+  const [b] = others;
+  await Promise.all([a,...others].map(p => p.wait(s => s.seats.length === 6)));
+  await a.send('chat', { text: 'Mi primera mano' });
+  await a.send('refill', { amount: 500, seq: 0 });
+  await Promise.all(others.map(p => p.wait(s => s.chat.length === 1)));
+  await Promise.all([a,...others].map(p => p.send('ready', { ante: 25, trips: 10 })));
+  await Promise.all([a,...others].map(p => p.wait(s => s.round === 1)));
+  a.ws.close();
+  const out = await b.wait(s => !s.seats[0].online);
+  assert.equal(out.host, 2);
+  assert.equal(out.seats.length, 6);
+  const done = await b.wait(s => s.hand.stage === 3, 23000);
+  assert.equal(done.seats[0].hand.play, -1);
+  const released = await b.wait(s => s.seats.length === 5, 125000);
+  assert.ok(released.now - out.now >= 120000);
+  assert.deepEqual(released.seats.map(s => s.id), [2,3,4,5,6]);
+  assert.ok(released.seats.every(s => s.online));
+  assert.equal(released.chat[0].name, 'Ana');
+  assert.equal(released.host, 2);
+  await assert.rejects(client(t, 'Ana', code, a.secret), /4004/);
+  const fresh = await client(t, 'Ana', code);
+  assert.equal(fresh.state.me.id, 7);
+  assert.equal(fresh.state.me.funds, 1000);
+  assert.equal(fresh.state.me.lastBet, null);
+  assert.equal(fresh.state.me.result, undefined);
+  assert.equal(fresh.state.seats.length, 6);
+  assert.ok(fresh.state.seats.every(s => !s.hand?.cards));
+  await b.wait(s => s.seats.length === 6);
+  await fresh.send('chat', { text: 'Entré de nuevo' });
+  await b.wait(s => s.chat.length === 2);
+  assert.deepEqual(b.state.chat.map(m => m.id), [1,7]);
+  await b.send('finish');
+  await fresh.wait(s => s.closed);
+  assert.equal(fresh.state.ranking.find(s => s.id === 1).hands, 1);
+  assert.equal(fresh.state.ranking.find(s => s.id === 7).hands, 0);
 });
