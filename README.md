@@ -1,1 +1,55 @@
-https://lgutierrez-intl.github.io/ultimate-texas-teacher/
+# Ultimate Texas Teacher
+
+[Sitio en GitHub Pages](https://lgutierrez-intl.github.io/ultimate-texas-teacher/). Práctica en español de México contra el crupier, sin dinero real.
+
+**Individual:** basta abrir `index.html`, incluso sin internet. El historial, las sesiones y el saldo individual siguen en el almacenamiento local del navegador. No se envían al servidor.
+
+**En línea:** GitHub Pages sirve el mismo archivo. Las mesas necesitan, además, un Worker de Cloudflare con Durable Objects SQLite y WebSockets. El archivo del repositorio no apunta a una cuenta de Cloudflare por defecto. Hasta configurar el destino, `connect-src 'none'` impide conexiones y la pestaña **En línea** avisa que falta el servidor.
+
+## Jugar con amigos
+
+1. En **En línea**, elige tu nombre y un tiempo de 5 a 180 segundos por etapa. Crea una mesa y comparte **Copiar enlace** o el código de 10 caracteres. No hace falta una cuenta. Trata la invitación como privada: cualquiera que la reciba puede ocupar un asiento libre.
+2. Cada persona elige Ante y Trips y pulsa **Estoy listo**. El Blind iguala al Ante. El anfitrión pulsa **Repartir a los listos** cuando estén listos de 2 a 6 jugadores conectados. Quien llegue a media mano verá la mesa y podrá apostar a partir de la siguiente.
+3. Todos juegan contra el mismo crupier, no uno contra otro. Deciden simultáneamente con un reloj común. Al vencer, solo a quienes falte decidir se les aplica **Check** en preflop y flop, o **Fold** en river. Un Play queda cerrado. La mesa avanza al terminar las decisiones y se liquida una vez.
+4. **Mostrar mis dos cartas** es voluntario, incluso después de Play o Fold. Las ven todos, incluidas las personas que lleguen después, hasta el siguiente reparto o el fin de la sesión. Cada mano empieza oculta. Nunca se revelan automáticamente las cartas de otro jugador en el cierre. Las pistas del entrenador son privadas y cada quien puede desactivarlo.
+5. Cada asiento empieza con $1,000 MXN ficticios. **Recargar** suma fichas solo a tu asiento y no pausa el reloj. Entre manos, el anfitrión puede **Finalizar sesión**. La clasificación ordena por porcentaje de decisiones correctas según la estrategia avanzada, incluidas las automáticas y las asistidas. En empate se priorizan más decisiones y luego el orden de ingreso. Sin decisiones quedas al final. El neto incluye solo pagos y pérdidas de juego.
+
+Conserva la pestaña: si pierdes internet, el cliente vuelve a conectarse automáticamente. Si recargas la página, recupera tu asiento con una clave privada de esa pestaña (`sessionStorage`), **no** con el nombre ni con la invitación. Cerrar la pestaña o borrar sus datos puede hacerte perder el acceso. Al salir, el asiento se reserva hasta el fin de la sesión; hay seis lugares en total. El primer asiento conectado en orden de ingreso ejerce de anfitrión. El reloj no se detiene por desconexiones.
+
+## Desarrollo y pruebas locales
+
+Usa Node.js 22 actualizado (mínimo 22.15) o 24, npm y Microsoft Edge instalado. No hace falta iniciar sesión en Cloudflare ni usar recursos remotos. En PowerShell puedes usar `npm.cmd` y `npx.cmd` en vez de `npm` y `npx`.
+
+```sh
+npm ci
+npm test
+npm run dev
+```
+
+Deja Wrangler corriendo en `127.0.0.1:8787`. En otra terminal ejecuta `npm run preview` y abre **http://127.0.0.1:8788/** en navegadores o perfiles distintos. Respeta la IP y el puerto: no se permite `localhost` como origen alternativo. La vista local modifica en memoria el destino y la CSP únicamente en la respuesta HTTP. No modifica `index.html` ni abre el servicio a la red.
+
+Con ambos procesos activos, ejecuta en una tercera terminal:
+
+```sh
+npm run test:live
+```
+
+La prueba usa clientes WebSocket independientes contra Wrangler, espera tres alarmas reales y abre contextos aislados de Edge con Playwright. Cubre también una partida sin red desde el archivo. Para usar Chrome instalado, define `BROWSER_CHANNEL=chrome`. Detén los dos servidores con `Ctrl+C`. `.wrangler/` contiene el estado local y no se versiona.
+
+## Activación en Cloudflare y GitHub Pages
+
+Estos son pasos de publicación **manuales**. Vincular GitHub a Cloudflare no crea el Worker ni activa el multijugador por sí solo.
+
+1. En **Workers & Pages** de Cloudflare confirma la cuenta, el plan **Workers Free**, los [límites de Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) y tu subdominio `workers.dev`. No se necesita contratar un plan ni crear una base D1. No actives despliegues automáticos sobre la rama de desarrollo.
+2. Desde la raíz de la revisión que quieras publicar, con `npm ci` ejecutado, usa `npx wrangler login` y `npx wrangler whoami` para confirmar la cuenta. `npx wrangler deploy --dry-run` solo compila. Verifica `APP_ORIGIN` en `wrangler.toml`: para este sitio es `https://lgutierrez-intl.github.io`, **sin** ruta ni barra final. Si cambia el dominio del sitio, actualiza el origen exacto y vuelve a desplegar el Worker.
+3. Solo al autorizar la publicación, ejecuta `npx wrangler deploy`. La migración `v1` crea la clase SQLite `Table` con el enlace `TABLES`. Conserva esa migración en actualizaciones. Copia el origen HTTPS real que devuelve Wrangler y cambia únicamente `https` por `wss` para el siguiente paso.
+4. Ejecuta `npm run configure -- wss://ultimate-texas-teacher.TU-SUBDOMINIO.workers.dev` sustituyendo el ejemplo por el host real en minúsculas, sin ruta. Esto cambia juntos `TABLE_ENDPOINT` y `connect-src` en `index.html` y no admite comodines. Revisa el diff; no pongas tokens, claves de asiento ni credenciales en el HTML. `npm run configure -- off` desactiva la conexión en el archivo sin cambiar el Worker.
+5. Publica el `index.html` configurado en la fuente de Pages del repositorio (**Settings → Pages**, rama `main`, raíz si se publica desde rama). Conserva la ruta del sitio para no cambiar el acceso al guardado individual. Abre el sitio HTTPS desde dos dispositivos, crea una mesa y comprueba el enlace, una mano y la reconexión. Si el navegador rechaza el WebSocket, revisa el origen de Pages, el destino `wss` y la CSP antes de cambiar permisos.
+
+## Implementación
+
+`scripts/rules.mjs` extrae el bloque marcado en `index.html` antes de compilar el Worker y ejecutar las pruebas. Edita ahí las reglas compartidas, no en `worker/rules.generated.mjs`. Ambos modos usan el mismo muestreo sin reemplazo con Web Crypto, evaluador, pagos y estrategia avanzada.
+
+Cada código dirige a un Durable Object. Guarda el estado y el vencimiento de la mano en almacenamiento transaccional sobre SQLite. La alarma funciona aunque nadie esté conectado; al procesar mensajes también se valida el vencimiento. El servidor asocia el asiento al socket, guarda solo el resumen SHA-256 de la clave de reanudación y envía una vista específica por jugador. La clave se presenta en el primer mensaje del WebSocket, nunca en la URL. No hay cuentas ni recuperación de clave por nombre.
+
+El chat conserva los últimos 40 mensajes de hasta 240 caracteres para toda la mesa. No envíes información privada. La sesión se elimina tras 24 horas sin actividad; finalizarla descarta la mano y deja la clasificación disponible para los participantes hasta el vencimiento.

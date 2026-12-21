@@ -193,6 +193,35 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{pad
   .brand span{font-size:16px}.brand svg{width:21px}.wallet em{display:none}.head-inner{gap:4px}.selector button{padding:0 9px}.deal{gap:5px;padding:7px 9px}.tools .iconbtn{width:30px;height:30px}.title .mode{letter-spacing:.4px}.ruletext{font-size:10px}
 }
 @media(max-width:355px){.brand svg{display:none}.brand span{font-size:14px}}
+.room-title,.room-row,.room-form,.room-chat form{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.room-title{padding:16px 0}.room-title h1{font-size:23px}.room-title code{color:var(--gold);letter-spacing:1px}
+.room-intro{max-width:880px;margin:20px auto}.room-intro form{margin-bottom:0}.room-intro input{font-size:16px}
+.room-intro .panel{min-width:0}.room-intro .primary,.room-intro .soft{width:100%}
+.room-row,.room-form{margin:12px 0}.room-form label{flex:1}.room-form select{display:block;width:100%;margin-top:4px}
+.room-form button{align-self:end}.room-form .primary{flex:1}.room-form select,.room-form button{font-size:14px}
+.room-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:9px;margin-top:14px}
+.room-seat{display:flex;align-items:center;gap:8px;justify-content:space-between;background:#0b161f;border:1px solid var(--line);border-radius:12px;padding:11px;overflow-wrap:anywhere}
+.room-seat.self{border-color:#3b8a75}.room-seat small{margin-top:3px;font-size:12px}.room-seat .minis{flex-wrap:nowrap}
+.room-seat .pair{--cw:25px}.room-seat .minis>span{font-size:13px;min-width:25px;height:35px}
+.room-chat{min-width:0}.room-chat form{flex-wrap:nowrap;margin:12px 0 0}.room-chat form[hidden]{display:none}.room-chat input{margin:0;font-size:15px;min-width:0}
+.room-chat .paneltitle,.room-coach .paneltitle{margin-bottom:10px}.room-chat form button,.room-row button{padding:9px 12px}
+#messages{height:190px;overflow:auto;overflow-wrap:anywhere;font-size:14px;scrollbar-gutter:stable}
+#messages p{margin:5px 0}#messages b{color:var(--mint)}#room-error:not(:empty){margin:8px 0}
+#room-clock{color:var(--gold);font-weight:700;font-size:17px}.room-coach .lesson{margin-bottom:0}
+.room-report td:first-child{overflow-wrap:anywhere;max-width:130px}.room-report{font-size:clamp(12px,2vw,15px)}
+.room-report th,.room-report td{padding:10px 3px}.room-play{min-width:0}.room-play .turn{margin-bottom:10px}
+.room-play .table-holder{height:clamp(340px,50svh,520px)}.room-play .panel{margin-top:12px}
+.room-play .turn .actions button{min-width:0;flex:auto}.room-play .room-row{justify-content:space-between}
+.room-play .turn .actions{flex:1}.room-play .turn .actions button span{white-space:nowrap}
+.room-play .room-note{margin:14px 0}.room-play .paneltitle{margin-bottom:12px}
+@media(max-width:1040px){nav button svg{display:none}}
+@media(max-width:850px){nav button svg{display:block}}
+@media(max-width:650px){
+  nav button svg{display:none}.room-title{gap:8px}.room-title h1{font-size:18px}.room-title button{font-size:12px;padding:7px 9px;min-height:34px}
+  .room-play .table-holder{height:clamp(300px,80vw,390px)}.room-play .turn .actions{flex-basis:100%}
+  .room-form button{flex-basis:100%}.room-row{gap:7px}.room-row button{font-size:13px}.room-intro{margin:8px 0}
+  .room-report th,.room-report td{padding:9px 2px}.room-seat{padding:9px}.room-players{grid-template-columns:1fr}
+}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -209,6 +238,8 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{pad
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+// INICIO REGLAS COMPARTIDAS
+const chips=[10,25,50,100,250,500,1000], MAX_BANK=10000000, DEFAULT_BANK=1000;
 const stages = ['Preflop','Flop','River'];
 const values = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
 const suits = ['♠','♥','♣','♦'];
@@ -225,15 +256,18 @@ const rank = c => c%13+2;
 const pip = r => values[r-2];
 const cardName = c => pip(rank(c))+suits[suit[c]];
 const visible = (h,s) => h.board.slice(0,[0,3,5][s]);
-function dealNine(){
+function drawCards(size){
   const deck = fullDeck.slice(), buf = new Uint32Array(1);
-  for(let i=51;i>=43;i--){
+  for(let i=51;i>=52-size;i--){
     const n=i+1, limit=Math.floor(4294967296/n)*n;
     do { crypto.getRandomValues(buf); } while(buf[0]>=limit);
     const j=buf[0]%n;
     [deck[i],deck[j]]=[deck[j],deck[i]];
   }
-  const [p1,d1,p2,d2,...board]=deck.slice(43).reverse();
+  return deck.slice(52-size).reverse();
+}
+function dealNine(){
+  const [p1,d1,p2,d2,...board]=drawCards(9);
   return {p:[p1,p2],d:[d1,d2],board};
 }
 
@@ -529,6 +563,7 @@ function recommend(hole,board){
   const {action,rule_id}=advancedDecision(hole,board);
   return {action,rule_id};
 }
+// FIN REGLAS COMPARTIDAS
 const unseen=known=>fullDeck.filter(c=>!known.includes(c));
 // Compare both Play sizes against every possible dealer pair on a completed board.
 function dealerOutcomes(p,board,free){
@@ -620,8 +655,7 @@ function regradedNote(hands){
 }
 const amount=h=>h.ante*2+h.trips;
 const invested=h=>amount(h)+(h.result?Math.max(h.result.play,0)*h.ante:0);
-const STORE='mesanorte.uth.v1', chips=[10,25,50,100,250,500,1000], MAX_BANK=10000000;
-const DEFAULT_BANK=1000;
+const STORE='mesanorte.uth.v1';
 const fresh=(initial=DEFAULT_BANK)=>({initial,created:Date.now(),ante:100,trips:0,sound:false,showLast:false,refills:[],hands:[],active:null});
 let sessions=[fresh()], db=sessions[0], cache=null, blocked=false, volatile=false;
 const sessionNo=()=>sessions.indexOf(db)+1;
@@ -712,11 +746,19 @@ function stats(hands,openHand=null){
 const idButton=(cmd,text,cls='',extra='')=>`<button type="button" class="${cls}" data-cmd="${cmd}" ${extra}>${text}</button>`;
 const topButton=(cmd,img,label,cls='iconbtn')=>idButton(cmd,icon(img),cls,`title="${label}" aria-label="${label}"`);
 function header(){
+  if(tab==='amigos'&&connection){
+    $('header').innerHTML=`<div class="head-inner">
+      <div class="brand"><span>Ultimate Texas <i>Teacher</i></span></div>
+      <div class="tools">${idButton('room-exit','Salir de la mesa','quiet')}</div>
+      ${room?`<div class="wallet"><div><small>Tu saldo en línea</small><strong>${money(room.me.funds)} <em>MXN</em></strong></div>
+      ${room.closed?'':idButton('room-refill',icon('plus',17)+'<span>Recargar</span>','reload','aria-label="Recargar en línea"')}</div>`:''}</div>`;
+    return;
+  }
   $('header').innerHTML=`<div class="head-inner">
     <button class="brand" data-cmd="tab:mesa" aria-label="Ultimate Texas Teacher · Mesa">${spade}<span>Ultimate Texas <i>Teacher</i></span></button>
-    <nav>${[['mesa','cards','Mesa'],['progreso','stats','Progreso'],['historial','history','Historial']].map(([k,img,t])=>idButton('tab:'+k,icon(img)+t,tab===k?'active':'',tab===k?'aria-current="page"':'')).join('')}</nav>
+    <nav>${[['mesa','cards','Mesa'],['amigos','shield','En línea'],['progreso','stats','Progreso'],['historial','history','Historial']].map(([k,img,t])=>idButton('tab:'+k,icon(img)+t,tab===k?'active':'',tab===k?'aria-current="page"':'')).join('')}</nav>
     <div class="tools">${topButton('sound',db.sound?'sound':'mute',db.sound?'Silenciar':'Activar sonido')}${topButton('guide','guide','Guía y reglas')}</div>
-    <div class="wallet">${icon('wallet',21)}<button class="balance-btn" data-cmd="wallet" title="Ver saldo o iniciar una sesión"><small>Saldo ficticio</small><strong>${money(available())} <em>MXN</em></strong></button>
+    <div class="wallet">${icon('wallet',21)}<button class="balance-btn" data-cmd="wallet" title="Ver saldo o iniciar una sesión"><small>${tab==='amigos'?'Saldo individual':'Saldo ficticio'}</small><strong>${money(available())} <em>MXN</em></strong></button>
     ${idButton('reload',icon('plus',17)+'<span>Recargar</span>','reload','aria-label="Recargar saldo ficticio"')}</div></div>`;
 }
 function bettingSpot(k,name,value,enabled){
@@ -748,24 +790,26 @@ function wagerRail(h){
   return `<div class="turn"><div class="turn-info"><strong>Tu turno</strong><small>${money(amount(h))} en juego</small></div>
     <div class="actions">${actionSets[s].map(a=>idButton('act:'+a,`<span>${actionName(a)}</span><small>${a===0?'Pasar':a===-1?'Retirarte':money(h.ante*a)}</small>`,a===-1?'fold':a===0?'secondary':a===3?'mid':'primary',analyzing?'disabled':'')).join('')}</div></div>`;
 }
-function activeTable(h){
-  const end=!!h.result&&!anim,fold=end&&h.result.play<0;
-  const num=end?5:anim?anim.cards:[0,3,5][h.steps.length], reveal=end&&!fold;
+function activeTable(h,online=false){
+  const end=online?!!h.d:!!h.result&&!anim,fold=!online&&end&&h.result.play<0;
+  const num=online?h.board.length:end?5:anim?anim.cards:[0,3,5][h.steps.length], reveal=end&&!fold;
   const cards=h.p.concat(h.board.slice(0,num));
-  const best=end?bestFive(h.p.concat(h.board)):[];
-  const dealer=reveal?h.d.map(c=>face(c,'flip')).join(''):back+back;
+  const best=end&&h.p.length?bestFive(h.p.concat(h.board)):[];
+  const dealer=reveal?h.d.map(c=>face(c,online?'':'flip')).join(''):back+back;
   function smallWager(label,v){
     const coin=label==='Play'?chip(h.ante,'stack',`${v/h.ante}×`):chip(v,'stack');
     return `<div class="livebet">${v?coin:''}<span>${label}<b>${v?money(v):'—'}</b></span></div>`;
   }
-  const play=h.result?Math.max(0,h.result.play)*h.ante:0;
+  const play=online?Math.max(0,h.play)*h.ante:h.result?Math.max(0,h.result.play)*h.ante:0;
   return `<div class="inplay">
     <div class="dealer-zone"><div class="seat-label">Crupier${reveal?` <span>· ${handName(h.d.concat(h.board))}</span>`:fold?' · sin mostrar':''}</div><div class="pair">${dealer}</div></div>
-    <div class="board">${h.board.map((c,i)=>i<num?face(c,(best.includes(c)?'lit ':'')+((anim&&i>=anim.from)||(showMotion&&!end&&i>=(num===5?3:0))?'flip':'')):`<div class="empty-card">${spade}</div>`).join('')}</div>
+    <div class="board">${Array.from({length:5},(_,i)=>i<num?face(h.board[i],(best.includes(h.board[i])?'lit ':'')+(!online&&((anim&&i>=anim.from)||(showMotion&&!end&&i>=(num===5?3:0)))?'flip':'')):`<div class="empty-card">${spade}</div>`).join('')}</div>
+    ${h.p.length?`
     <div class="player-zone"><div class="pair">${h.p.map(c=>face(c,(best.includes(c)?'lit ':'')+(showMotion&&!num?'flip':''))).join('')}</div>
     <div class="seat-label">Tú <span>· ${handName(cards)}</span></div></div>
     <div class="stakes left">${smallWager('Ante',h.ante)}${smallWager('Blind',h.ante)}</div>
-    <div class="stakes right">${smallWager('Play',play)}${h.trips?smallWager('Trips',h.trips):''}</div></div>`;
+    <div class="stakes right">${smallWager('Play',play)}${h.trips?smallWager('Trips',h.trips):''}</div>`:
+    '<div class="player-zone"><div class="seat-label">Entras en la siguiente mano</div></div>'}</div>`;
 }
 function outcome(h){
   return h.result.play<0?'Fold':h.result.cmp===0?'Empate':h.result.cmp===1?'Ganaste':'Ganó el crupier';
@@ -853,6 +897,7 @@ function sessionPicker(){
 }
 function render(){
   header();
+  if(tab==='amigos'){renderRoom();return;}
   $('main').innerHTML=tab==='mesa'?`<div class="title session-title"><h1>Ultimate Texas Hold’em</h1>${sessionPicker()}
     ${idButton('guide',icon('guide',17)+' Cómo jugar','quiet help')}
     ${idButton('new-session',icon('plus',16)+' Nueva sesión','soft new-session',anim?'disabled':'')}</div>
@@ -947,6 +992,8 @@ function payout(){
 }
 function guide(){
   modal('Cómo jugar',`<p>Práctica individual contra el crupier con una baraja de 52 cartas que se vuelve a mezclar en cada mano. Sin dinero real.</p>
+    <h3>Jugar con amigos</h3><p>En <b>En línea</b>, crea una mesa privada y comparte el enlace o código. Cada quien confirma su apuesta con <b>Estoy listo</b>. El anfitrión reparte a partir de dos jugadores. Si llegas a media mano podrás entrar en la siguiente.</p>
+    <p>Deciden al mismo tiempo. Al vencer el reloj se aplica Check en preflop y flop, o Fold en river, solo si te toca decidir. Puedes mostrar tus dos cartas en cualquier momento, incluso después de Fold. Vuelven a estar ocultas en la siguiente mano. Conserva la pestaña para reconectar.</p>
     <h3>1 · Antes del reparto</h3><p>Selecciona Ante y una ficha. El Blind será igual. Para añadir la apuesta lateral, elige Trips y su importe. Las fichas fijan el monto, no lo suman. Repartir confirma las apuestas.</p>
     <h3>2 · Solo puedes apostar Play una vez</h3>
     <p><b>Preflop:</b> recibes dos cartas. Check o Play por 3× o 4× el Ante.<br>
@@ -1136,6 +1183,7 @@ function addFunds(v){
 }
 function command(raw){
   const [key,v]=raw.split(':'),n=Number(v);
+  if(key.startsWith('room-')){roomCommand(key,n);return;}
   if(blocked&&!['guide','payout','close','export','detail','tab','movements'].includes(key)){
     flash('Actualiza la página para sincronizar el saldo.');return;
   }
@@ -1185,11 +1233,295 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{if(e.target.id==='street'){street=e.target.value;page=0;render();}});
 document.addEventListener('submit',e=>{
   e.preventDefault();
+  if(e.target.id.startsWith('room-')){roomSubmit(e.target);return;}
   if(blocked){$('modal').close();return;}
   if(e.target.id==='recharge')addFunds($('initial').valueAsNumber);
   if(e.target.id==='start-session'||e.target.id==='adjust-bank')setBank(e.target.id==='start-session');
 });
+const TABLE_ENDPOINT='';
+const validCode=code=>/^[A-HJ-NP-Z2-9]{10}$/.test(code);
+const inviteCode=()=>new URLSearchParams(location.hash.slice(1)).get('mesa')?.toUpperCase()||'';
+const escapeText=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const seatStore=code=>'uth.seat.'+code;
+let connection=null,room=null,roomError='',lastCode='',draftBet={ante:100,trips:0};
+function roomNotice(message){
+  roomError=message;
+  if($('room-error'))$('room-error').textContent=message;
+}
+function roomLobby(){
+  const code=inviteCode()||lastCode;
+  return `<div class="room-intro"><div class="title"><h1>Mesas privadas</h1><span class="mode">2 a 6 jugadores</span></div>
+    <p>Comparte el crupier y las comunitarias con tus amigos. Cada quien juega contra la casa con ${money(DEFAULT_BANK)} MXN ficticios, sin tocar su saldo individual.</p>
+    <p id="room-error" role="alert" class="bad"></p>
+    ${!TABLE_ENDPOINT?'<div class="panel space"><h3>El juego en línea aún no está configurado</h3><p>Falta conectar esta página con el servidor de mesas. Puedes seguir practicando sin conexión.</p></div>':
+    `<div class="grid2 space"><section class="panel"><h2>Crear mesa</h2>
+      <form id="room-create"><label>Tu nombre<input name="player" required maxlength="20" autocomplete="nickname"></label>
+      <label>Segundos por decisión<input type="number" name="seconds" required min="5" max="180" value="30"></label>
+      <button class="primary">Crear mesa privada</button></form></section>
+      <section class="panel"><h2>Unirme a una mesa</h2>
+      <form id="room-join"><label>Tu nombre<input name="player" required maxlength="20" autocomplete="nickname"></label>
+      <label>Código de invitación<input name="code" required maxlength="10" autocomplete="off" autocapitalize="characters" value="${validCode(code)?code:''}"></label>
+      <button class="soft">Unirme</button></form>
+      ${lastCode?idButton('room-return','Retomar '+lastCode,'secondary full space'):''}</section></div>
+    <p class="muted">El reloj es común. Si se acaba tu tiempo, haces Check en preflop y flop o Fold en river. Si ya hiciste Play no necesitas volver a decidir. Las cartas solo se muestran si su dueño lo elige.</p>`}</div>`;
+}
+function roomSeats(){
+  return `<div class="room-players">${room.seats.map(s=>{
+    const h=s.hand, self=s.id===room.me.id;
+    const label=room.hand&&room.hand.stage<3?
+      !h?'Siguiente mano':h.pending?'Decidiendo…':actionName(h.play??0)+(h.auto?' · reloj':''):
+      s.ready?'Listo':h?actionName(h.play)+(h.auto?' · reloj':''):'Sin apuesta';
+    return `<div class="room-seat ${self?'self':''}"><div><b>${escapeText(s.name)}</b>${self?' · tú':''}
+      <small>${s.id===room.host?'Anfitrión · ':''}${!s.online?'Sin conexión · ':''}${label}</small>
+      ${h?`<small>Ante ${money(h.ante)}${h.trips?' · Trips '+money(h.trips):''}${h.shown?' · visibles':''}</small>`:''}</div>
+      ${h?h.cards?miniature(h.cards):`<div class="pair">${back+back}</div>`:''}</div>`;
+  }).join('')}</div>`;
+}
+function roomBets(){
+  const ready=room.seats.filter(s=>s.online&&s.ready).length,host=room.host===room.me.id;
+  const bet=room.me.bet||draftBet;
+  const field=(key,label,list)=>`<label>${label}<select name="${key}" ${room.me.bet?'disabled':''}>${list.map(v=>`<option value="${v}" ${v===bet[key]?'selected':''}>${v?money(v):'Sin Trips'}</option>`).join('')}</select></label>`;
+  return `<div class="panel"><div class="paneltitle">${icon('cards')}Apuestas · Mano #${pad(room.round+1)}<span class="push muted">${ready} listos</span></div>
+    <form class="room-form" id="room-bets">${field('ante','Ante = Blind',chips)}${field('trips','Trips opcional',[0,...chips])}
+    ${room.me.bet?idButton('room-unready','Cambiar apuesta','secondary'):`<button class="primary">Estoy listo · ${money(amount(bet))}</button>`}</form>
+    <small>El Blind iguala tu Ante. Solo juegan quienes estén conectados y listos cuando el anfitrión reparta.</small>
+    <div class="room-row">${host?idButton('room-deal','Repartir a los listos','primary',ready<2?'disabled':''):'<span>Espera a que reparta el anfitrión.</span>'}
+    ${host?idButton('room-finish','Finalizar sesión','quiet'):''}</div></div>`;
+}
+function roomHand(){
+  const h=room.hand,{me}=room,own=room.seats.find(s=>s.id===me.id).hand;
+  const x=me.result,done=h.stage===3;
+  const display={...own,p:own?.cards||[],board:h.board,d:h.dealer};
+  const decision=me.pending?`<div class="turn"><div class="turn-info"><strong>Tu turno</strong><small>Al vencer: ${h.stage===2?'Fold':'Check'}</small></div>
+    <div class="actions">${actionSets[h.stage].map(a=>idButton('room-act:'+a,`<span>${actionName(a)}</span><small>${a>0?money(a*own.ante):a===0?'Pasar':'Retirarte'}</small>`,a===-1?'fold':a===0?'secondary':a===3?'mid':'primary')).join('')}</div></div>`:
+    `<p class="room-note">${!own?'No participas en esta mano.':done?`<b class="${tone(x.net)}">${outcome({result:x})} · Neto ${signed(x.net)}</b><br>Ante ${signed(x.ante)} · Blind ${signed(x.blind)} · Play ${signed(x.mainPlay)} · Trips ${signed(x.trips)}`:
+      `${actionName(own.play??0)}${own.auto?' automático':''} · ${own.play>0?'Tu apuesta ya está cerrada.':'Esperando al resto de la mesa.'}`}</p>`;
+  return `<section class="table-panel"><div class="stagebar"><span class="serial">#${pad(room.round)} · ${done?'Cierre':stages[h.stage]}</span>
+    <span id="room-clock" role="timer"></span>${idButton('payout',icon('list',16)+' Pagos','quiet')}</div>
+    <div class="table-holder"><div class="rim"><div class="felt"><div class="trim"></div>${activeTable(display,true)}</div></div></div>
+    ${decision}${own?`<div class="room-row">${own.shown?'<span class="good">Tus dos cartas están visibles para la mesa.</span>':
+      idButton('room-show','Mostrar mis dos cartas','soft')+'<small>Visibles para todos hasta la próxima mano.</small>'}</div>`:''}</section>`;
+}
+function roomCoach(){
+  const {me}=room,prev=me.steps?.at(-1);
+  return `<div class="paneltitle">${icon('spark')}Entrenador${idButton('room-coach',me.coach?'Desactivar':'Activar','quiet',`aria-pressed="${me.coach}"`)}</div>
+    ${!me.coach?'<small>Desactivado. Tus decisiones siguen contando para la clasificación.</small>':
+    `${me.hint?lesson(me.hint):prev?reviewLine(prev)+lesson(prev):'<p>Estrategia avanzada · Solo tú ves tus pistas.</p>'}
+    ${me.pending&&!me.hint?idButton('room-hint',icon('bulb')+' Ver pista','soft full'):''}
+    ${me.steps?.some(d=>d.auto)?'<small>El reloj tomó al menos una decisión por ti.</small>':''}`}`;
+}
+function roomRanking(){
+  return `<section class="panel"><h2>Clasificación final</h2><table class="room-report">
+    <thead><tr><th>Jugador</th><th>Precisión</th><th>Manos</th><th>Neto MXN</th></tr></thead>
+    <tbody>${room.ranking.map((s,i)=>`<tr><td>${i+1}. ${escapeText(s.name)}${s.id===room.me.id?' · tú':''}</td>
+      <td>${pct(s.good,s.count)}<small>${s.good}/${s.count}</small></td><td>${s.hands}</td><td class="${tone(s.net)}">${signed(s.net)}</td></tr>`).join('')}</tbody>
+    </table><p>Gana la mayor precisión estratégica. En empate cuentan más decisiones y después el orden de llegada. Las recargas no son ganancias.</p>
+    ${idButton('room-leave','Volver a individual','primary space')}</section>`;
+}
+function tickRoom(){
+  const clock=$('room-clock');
+  if(clock&&room?.hand?.deadline){
+    const left=Math.max(0,Math.ceil((room.hand.deadline-Date.now()-connection.offset)/1000));
+    clock.textContent=left+' s';
+    clock.classList.toggle('bad',left<=5);
+  }
+}
+function renderRoom(){
+  if(!connection){
+    $('main').innerHTML=roomLobby();roomNotice(roomError);
+    if(validCode(inviteCode()))$('room-join')?.elements.player.focus();
+    return;
+  }
+  if(!room){
+    $('main').innerHTML='<div class="empty"><h2>Conectando con la mesa…</h2></div>';
+    return;
+  }
+  if(!$('room-game')){
+    $('main').innerHTML=`<div class="room-title" id="room-title"></div><p class="bad" id="room-error" role="alert"></p>
+      <div class="layout"><div class="room-play" id="room-game"></div><aside>
+        <section class="panel coach room-coach" id="room-coach"></section>
+        <section class="panel room-chat"><div class="paneltitle">Chat de mesa</div><div id="messages" role="log"></div>
+        <form id="room-chat"><input name="text" maxlength="240" placeholder="Mensaje para todos" aria-label="Mensaje para todos" autocomplete="off" required>
+        <button class="soft">Enviar</button></form></section></aside></div>`;
+  }
+  $('room-title').innerHTML=`<h1>Mesa <code>${room.code}</code></h1>
+    ${room.closed?'':idButton('room-copy','Copiar enlace','secondary')}<small>${room.seats.length}/6 · ${room.seconds} s por etapa</small>
+    <span class="push ${connection.live?'good':'bad'}" role="status">${connection.live?room.closed?'Sesión terminada':'En línea':'Reconectando…'}</span>`;
+  const between=!room.hand||room.hand.stage===3;
+  $('room-game').innerHTML=room.closed?roomRanking():
+    `${room.hand?roomHand():'<p>Comparte el enlace o el código. Se necesitan al menos dos jugadores listos para repartir.</p>'}
+    ${roomSeats()}${between?roomBets():''}<div class="bottomline"><small>Solo fichas ficticias · MXN</small><b>Neto de juego ${signed(room.me.net)}</b></div>`;
+  $('room-coach').hidden=room.closed;
+  $('room-coach').innerHTML=room.closed?'':roomCoach();
+  const log=$('messages'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<24;
+  const last=room.chat.at(-1),latest=last?`${last.id}:${last.time}`:'empty';
+  if(log.dataset.latest!==latest){
+    log.innerHTML=room.chat.map(m=>`<p><b>${escapeText(room.seats[m.id-1].name)}:</b> ${escapeText(m.text)}</p>`).join('')||'<small>Los mensajes son visibles para toda la mesa, incluso para quienes entren después.</small>';
+    log.dataset.latest=latest;
+    if(atBottom)log.scrollTop=log.scrollHeight;
+  }
+  $('room-chat').hidden=room.closed;
+  roomNotice(roomError);tickRoom();
+}
+function setInvite(code){
+  history.replaceState(null,'',location.pathname+location.search+(code?'#mesa='+code:''));
+}
+function disconnectRoom(){
+  const c=connection;
+  connection=null;room=null;roomError='';
+  if(c){
+    clearTimeout(c.retry);clearInterval(c.clock);clearTimeout(c.watch);
+    c.ws?.close();
+  }
+  $('modal').close();
+}
+function connectRoom(code,name,seconds){
+  if(!TABLE_ENDPOINT||connection)return;
+  if(code&&!validCode(code)){roomNotice('El código debe tener 10 letras o números.');return;}
+  let saved;
+  try{saved=code&&sessionStorage.getItem(seatStore(code));}
+  catch(e){roomNotice('Activa el almacenamiento de la pestaña para poder reconectar.');return;}
+  const secret=saved||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+  roomError='';draftBet={ante:100,trips:0};
+  const c=connection={code,name,seconds,secret,resume:!!saved,live:false,delay:700,offset:0};
+  c.clock=setInterval(tickRoom,250);
+  render();openRoom(c);
+}
+function openRoom(c){
+  clearTimeout(c.retry);clearTimeout(c.watch);
+  const ws=c.ws=new WebSocket(TABLE_ENDPOINT+(c.code?'/mesa/'+c.code:'/nueva'));
+  const current=()=>connection===c&&c.ws===ws;
+  function lost(message){
+    if(!current())return;
+    clearTimeout(c.watch);c.ws=null;ws.close();
+    if(message||!room){
+      disconnectRoom();roomError=message||'No se pudo conectar. Revisa tu conexión y vuelve a intentarlo.';render();
+      return;
+    }
+    c.live=false;render();
+    c.retry=setTimeout(()=>openRoom(c),c.delay);
+    c.delay=Math.min(c.delay*2,10000);
+  }
+  c.drop=()=>lost();
+  function heartbeat(){
+    clearTimeout(c.watch);
+    c.watch=setTimeout(()=>{
+      if(!current())return;
+      if(ws.readyState!==WebSocket.OPEN){lost();return;}
+      ws.send('ping');c.watch=setTimeout(()=>lost(),8000);
+    },15000);
+  }
+  c.watch=setTimeout(()=>lost(),15000);
+  ws.onopen=()=>{
+    if(current())ws.send(JSON.stringify({type:'hello',name:c.name,seconds:c.seconds,secret:c.secret,resume:c.resume}));
+  };
+  ws.onclose=e=>lost([4001,4003].includes(e.code)?e.reason||'Acceso no disponible.':'');
+  ws.onmessage=e=>{
+    if(!current())return;
+    heartbeat();
+    if(e.data==='pong')return;
+    const data=JSON.parse(e.data);
+    if(data.type==='error'){roomNotice(data.message);flash(data.message);return;}
+    if(!room){
+      lastCode=c.code=data.code;c.resume=true;setInvite(c.code);
+      try{sessionStorage.setItem(seatStore(c.code),c.secret);}
+      catch(err){warn('No se pudo guardar el asiento. No recargues esta pestaña. '+err.message);}
+    }
+    const dealt=room&&data.round>room.round&&data.me.pending;
+    if(data.closed&&!room?.closed)$('modal').close();
+    c.live=true;c.delay=700;c.offset=data.now-Date.now();room=data;
+    if(room.me.bet)draftBet=room.me.bet;
+    render();
+    if(dealt&&$('room-clock').getBoundingClientRect().top<0)$('room-game').scrollIntoView();
+  };
+}
+function sendRoom(type,fields={}){
+  if(!connection?.live||connection.ws?.readyState!==WebSocket.OPEN){
+    roomNotice('Sin conexión. Espera a reconectar antes de jugar.');return false;
+  }
+  roomNotice('');
+  connection.ws.send(JSON.stringify({type,round:room.round,stage:room.hand?.stage,...fields}));
+  return true;
+}
+function roomCommand(key,n){
+  if(key==='room-exit'&&room&&!room.closed){
+    modal('Salir de la mesa',`<p>Tu asiento queda reservado en esta pestaña. El reloj sigue corriendo aunque salgas.</p>${idButton('room-leave','Volver a individual','secondary')}`);
+    return;
+  }
+  if(key==='room-leave'||key==='room-exit'){
+    disconnectRoom();setInvite('');tab='mesa';render();return;
+  }
+  if(key==='room-return'){connectRoom(lastCode);return;}
+  if(!room)return;
+  switch(key){
+    case 'room-copy':{
+      const link=location.origin+location.pathname+'#mesa='+room.code;
+      const manual=()=>modal('Copia este enlace',`<p style="overflow-wrap:anywhere">${escapeText(link)}</p>`);
+      if(navigator.clipboard)navigator.clipboard.writeText(link).then(()=>flash('Enlace copiado'),manual);
+      else manual();
+      break;
+    }
+    case 'room-refill':
+      modal('Recargar en línea',`<p>Agrega fichas solo a tu asiento. No aumentan tu neto ni tu saldo individual. El reloj sigue corriendo.</p>
+        <form id="room-funds"><label>Pesos ficticios MXN<input type="number" name="amount" min="1" max="${MAX_BANK}" value="${DEFAULT_BANK}" required></label>
+        <button class="primary full">Recargar</button></form>`);break;
+    case 'room-finish':
+      modal('Finalizar sesión',`<p>Se cerrará la mesa para todos y se mostrará la clasificación final.</p>${idButton('room-end','Finalizar para todos','primary')}`);break;
+    case 'room-end':$('modal').close();sendRoom('finish');break;
+    case 'room-coach':sendRoom('coach',{enabled:!room.me.coach});break;
+    case 'room-act':{
+      const bet=room.seats.find(s=>s.id===room.me.id).hand;
+      const missing=n*bet.ante-room.me.funds;
+      if(missing>0){
+        roomCommand('room-refill');
+        $('room-funds').elements.amount.value=Math.ceil(missing);
+        $('dialogTitle').textContent=`Te faltan ${money(missing)} para Play`;
+      }else sendRoom('act',{a:n});
+      break;
+    }
+    case 'room-show':case 'room-unready':case 'room-hint':case 'room-deal':sendRoom(key.slice(5));break;
+  }
+}
+function roomSubmit(form){
+  const f=form.elements;
+  switch(form.id){
+    case 'room-create':connectRoom('',f.player.value,f.seconds.valueAsNumber);break;
+    case 'room-join':{
+      const code=f.code.value.trim().toUpperCase();
+      if(!validCode(code)){roomNotice('Revisa el código de 10 caracteres.');return;}
+      connectRoom(code,f.player.value);break;
+    }
+    case 'room-chat':if(sendRoom('chat',{text:f.text.value}))f.text.value='';break;
+    case 'room-funds':
+      if(sendRoom('refill',{amount:f.amount.valueAsNumber,seq:room.me.refills}))$('modal').close();
+      break;
+    case 'room-bets':sendRoom('ready',{ante:Number(f.ante.value),trips:Number(f.trips.value)});break;
+  }
+}
+document.addEventListener('change',e=>{
+  if(e.target.form?.id!=='room-bets')return;
+  draftBet[e.target.name]=Number(e.target.value);
+  $('room-bets').querySelector('button').textContent='Estoy listo · '+money(amount(draftBet));
+});
+window.addEventListener('offline',()=>{
+  if(room)connection.drop();
+});
+window.addEventListener('online',()=>{
+  if(connection&&!connection.ws)openRoom(connection);
+});
+window.addEventListener('pageshow',e=>{
+  if(e.persisted&&connection){connection.ws?.close();openRoom(connection);}
+});
+function followInvite(){
+  const code=inviteCode();
+  if(!code||connection)return;
+  tab='amigos';render();
+  try{if(validCode(code)&&sessionStorage.getItem(seatStore(code)))connectRoom(code);}
+  catch(e){roomNotice('No se pudo leer el acceso de esta pestaña.');}
+}
+window.addEventListener('hashchange',followInvite);
 prepare();
+followInvite();
 </script>
 </body>
 </html>

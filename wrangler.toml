@@ -1,0 +1,19 @@
+name = "ultimate-texas-teacher"
+main = "worker/index.mjs"
+compatibility_date = "2025-10-01"
+workers_dev = true
+
+[build]
+command = "node scripts/rules.mjs"
+watch_dir = ["index.html", "scripts/rules.mjs"]
+
+[vars]
+APP_ORIGIN = "https://lgutierrez-intl.github.io"
+
+[[durable_objects.bindings]]
+name = "TABLES"
+class_name = "Table"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Table"]

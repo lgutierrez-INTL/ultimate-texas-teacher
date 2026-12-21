@@ -1,0 +1,143 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newTable, enter, command, expire, snapshot, TableError } from '../worker/table.mjs';
+import { advancedDecision, plays, settle } from '../worker/rules.generated.mjs';
+
+function fixture(n = 2) {
+  const t = newTable('ABCDEFGHJK', 10), online = new Set();
+  const add = i => online.add(enter(t, 'key' + i, { name: 'Jugador ' + i }));
+  for (let i = 1; i <= n; i++) add(i);
+  const send = (id, type, fields = {}) => command(t, id, {
+    type, round: t.round, stage: t.hand?.stage, ...fields
+  }, online, 1000);
+  const view = id => JSON.parse(JSON.stringify(snapshot(t, id, online, 1000)));
+  function deal() {
+    for (const id of online) send(id, 'ready', { ante: 25, trips: 10 });
+    send(1, 'deal');
+  }
+  return { t, online, add, send, view, deal };
+}
+
+test('apuestas, autoridad, capacidad, pagos y protección contra mensajes atrasados', () => {
+  const { t, online, add, send, view, deal } = fixture(1);
+  for (const x of [0, 4, 181, 5.2, '30']) assert.throws(() => newTable('ABC', x), TableError);
+  assert.throws(() => deal(), TableError);
+  for (let i = 2; i <= 6; i++) add(i);
+  assert.throws(() => add(7), TableError);
+  assert.throws(() => send(2, 'deal'), TableError);
+  assert.throws(() => send(1, 'ready', { ante: 1000, trips: 0 }), TableError);
+  assert.throws(() => send(1, 'ready', { ante: 25, trips: -1 }), TableError);
+  send(1, 'refill', { amount: 100, seq: 0 });
+  assert.throws(() => send(1, 'refill', { amount: 100, seq: 0 }), TableError);
+  deal();
+  const { players, d, board } = t.hand;
+  assert.equal(new Set([...d, ...board, ...players.flatMap(p => p.p)]).size, 19);
+  assert.equal(view(1).me.funds, 1040);
+  assert.equal(view(2).me.funds, 940);
+  assert.throws(() => send(1, 'act', { a: -1 }), TableError);
+  assert.throws(() => send(1, 'finish'), TableError);
+  for (const i of online) send(i, 'act', { a: 4 });
+  assert.equal(t.hand.stage, 3);
+  for (const p of players) {
+    const expected = settle({ ...p, board, d }, 4), me = view(p.id).me;
+    assert.deepEqual(me.result, expected);
+    assert.equal(me.funds, (p.id === 1 ? 1100 : 1000) + expected.net);
+    assert.equal(me.net, expected.net);
+  }
+  assert.throws(() => send(1, 'act', { a: 4 }), TableError);
+  assert.equal(expire(t, 100000), false);
+  deal();
+  assert.throws(() => send(1, 'show', { round: 1 }), TableError);
+  assert.throws(() => send(2, 'act', { round: 1, a: 0 }), TableError);
+  assert.equal(t.seats[0].hands, 1);
+});
+
+test('solo se decide una vez por etapa; un Play queda cerrado incluso si vence el reloj', () => {
+  const { t, send, view, deal, online } = fixture(3);
+  deal();
+  send(1, 'act', { a: 3 });
+  send(2, 'act', { a: 0 });
+  assert.throws(() => send(2, 'act', { a: 3 }), TableError);
+  online.delete(3);
+  assert.equal(expire(t, 10999), false);
+  assert.equal(expire(t, 11000), true);
+  assert.equal(view(2).hand.board.length, 3);
+  assert.throws(() => send(2, 'act', { stage: 0, a: 0 }), TableError);
+  assert.throws(() => send(1, 'act', { a: 2 }), TableError);
+  send(2, 'act', { a: 2 });
+  expire(t, 40000);
+  assert.deepEqual(t.hand.players.map(p => p.steps.map(s => s.a)), [[3], [0, 2], [0, 0, -1]]);
+  assert.ok(t.hand.players[2].steps.every(s => s.auto));
+  assert.equal(view(3).me.result.play, -1);
+  assert.equal(view(3).me.funds, 1000 + view(3).me.net);
+  assert.equal(t.hand.deadline, null);
+});
+
+test('una apuesta sin fondos no altera la decisión ni el reloj y se puede recargar en plena mano', () => {
+  const { send, view } = fixture();
+  send(1, 'ready', { ante: 500, trips: 0 });
+  send(2, 'ready', { ante: 10, trips: 0 });
+  send(1, 'deal');
+  const before = view(1);
+  assert.throws(() => send(1, 'act', { a: 4 }), TableError);
+  assert.deepEqual(view(1), before);
+  send(1, 'refill', { amount: 2000, seq: 0 });
+  send(1, 'act', { a: 4 });
+  assert.equal(view(1).me.funds, 0);
+  assert.equal(view(1).hand.deadline, before.hand.deadline);
+  assert.equal(view(2).me.funds, 980);
+});
+
+test('pistas, cartas y pagos privados; revelar después de Fold y clasificación sin recargas', () => {
+  const { t, send, view, deal, add } = fixture();
+  deal();
+  const first = t.hand;
+  const [p1, p2] = t.hand.players;
+  send(1, 'coach', { enabled: false });
+  send(2, 'hint');
+  assert.deepEqual(view(2).me.hint, advancedDecision(p2.p, []));
+  assert.equal(view(1).me.hint, undefined);
+  assert.equal(view(1).seats[1].hand.cards, undefined);
+  send(2, 'show', { id: 1 });
+  add(3);
+  assert.deepEqual(view(3).seats[1].hand.cards, p2.p);
+  assert.equal(view(3).seats[0].hand.cards, undefined);
+  assert.equal(view(3).hand.dealer, undefined);
+  assert.throws(() => send(3, 'show'), TableError);
+  for (const stage of [0, 1]) {
+    for (const id of [1, 2]) send(id, 'act', { a: 0, stage });
+  }
+  send(1, 'act', { a: -1 });
+  assert.equal(view(2).seats[0].hand.cards, undefined);
+  assert.equal(view(2).hand.dealer, undefined);
+  send(1, 'show');
+  assert.deepEqual(view(2).seats[0].hand.cards, p1.p);
+  send(2, 'act', { a: 1 });
+  assert.equal(view(1).me.steps, undefined);
+  assert.ok(view(2).me.steps[0].hint);
+  assert.ok(view(3).hand.dealer);
+  deal();
+  assert.ok(view(3).me.pending);
+  assert.ok(view(3).seats.every(s => !s.hand.shown));
+  assert.equal(view(3).seats[0].hand.cards, undefined);
+  expire(t, 40000);
+  const second = t.hand;
+  send(1, 'refill', { amount: 100000, seq: 0 });
+  send(1, 'finish');
+  const final = view(3);
+  assert.equal(final.hand, null);
+  assert.ok(final.seats.every(s => !s.hand));
+  assert.ok(!JSON.stringify(final).includes('key1'));
+  assert.equal(final.ranking.find(s => s.id === 1).net, view(1).me.funds - 101000);
+  assert.equal(final.ranking.find(s => s.id === 2).count, 6);
+  assert.equal(final.ranking.find(s => s.id === 3).hands, 1);
+  const expected = [first, second].reduce((total, h) => {
+    const player = h.players[0];
+    return total + [[], h.board.slice(0, 3), h.board].filter((board, i) =>
+      plays[advancedDecision(player.p, board).action] === [0, 0, -1][i]).length;
+  }, 0);
+  assert.equal(final.ranking.find(s => s.id === 1).good, expected);
+  const accuracy = final.ranking.map(s => s.good / s.count);
+  assert.deepEqual(accuracy, [...accuracy].sort((a,b) => b-a));
+  assert.throws(() => send(1, 'refill', { amount: 1, seq: 1 }), TableError);
+});
