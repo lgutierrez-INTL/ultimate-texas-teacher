@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { settle } from '../src/rules.mjs';
 
 const base = 'http://localhost:8788/';
 const click = (p, cmd) => p.click(`[data-cmd="${cmd}"]`);
 const saved = p => p.evaluate(() => localStorage.getItem('mesanorte.uth.v1'));
 const hole = p => p.locator('.player-zone .face, .room-seat.self .face').evaluateAll(cards => cards.map(c => c.ariaLabel));
 const fit = async p => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+const dollars = text => Number(text.match(/[-+]*\$[\d,.]+/)[0].replace(/[$,]/g, ''));
+const balance = async p => dollars(await p.innerText('.wallet strong'));
 
 async function chooseBet(p, ante, trips = 0) {
   await click(p, 'room-change');
@@ -72,6 +75,7 @@ test('cuenta con llave: dos dispositivos, guardado sin red, conflicto y regreso 
   const first = await virtualPasskeys(a), second = await virtualPasskeys(b);
   const user = 'ana' + Date.now();
   await Promise.all([a.goto(base), b.goto(base)]);
+  await click(a, 'continue');
   await click(a, 'deal');
   await click(a, 'hint');
   const guest = await saved(a), cards = await hole(a);
@@ -91,6 +95,7 @@ test('cuenta con llave: dos dispositivos, guardado sin red, conflicto y regreso 
   await b.fill('#account-user', user.toUpperCase());
   await b.click('#account-form button');
   await b.waitForSelector('#account-open.good');
+  await click(b, 'continue');
   assert.deepEqual(await hole(b), cards);
   assert.equal(await saved(b), null);
   await b.context().setOffline(true);
@@ -98,31 +103,30 @@ test('cuenta con llave: dos dispositivos, guardado sin red, conflicto y regreso 
   await b.waitForSelector('#sync-warning:not(:empty)');
   await b.context().setOffline(false);
   await b.waitForSelector('#account-open.good');
-  const net = await b.evaluate(() => db.hands[0].result.net);
+  const net = dollars(await b.innerText('.turn.result strong'));
   await click(a, 'act:3');
   await a.waitForSelector('#sync-warning:has-text("Otro dispositivo")');
   await click(a, 'account');
   await click(a, 'account:load');
   await click(a, 'account:discard-load');
   await a.waitForSelector('#account-open.good');
-  assert.equal(await a.evaluate(() => db.hands[0].result.play), 4);
-  assert.equal(await a.evaluate(() => available()), 1000 + net);
-  assert.equal(await a.evaluate(() => db.hands[0].steps[0].hint), true);
+  assert.match(await a.innerText('.reviewline'), /Play 4×.*con pista/s);
+  assert.equal(await balance(a), 1000 + net);
   await click(a, 'account');
   await click(a, 'account:logout');
   await a.waitForSelector('#account-open:not(.good)');
   assert.equal(await saved(a), guest);
   assert.deepEqual(await hole(a), cards);
-  assert.equal(await a.evaluate(() => db.hands.length), 0);
+  assert.equal(await a.locator('.turn .actions button').count(), 3);
   assert.equal(await b.evaluate(() => localStorage.length + sessionStorage.length), 0);
   await b.reload();
-  assert.equal(await b.evaluate(() => db.hands.length), 0);
+  assert.match(await b.innerText('.feature'), /Empezar mi práctica/);
   await click(b, 'account');
   await b.fill('#account-user', user);
   await b.click('#account-form button');
   await b.waitForSelector('#account-open.good');
-  assert.equal(await b.evaluate(() => db.hands.length), 1);
-  assert.equal(await b.evaluate(() => available()), 1000 + net);
+  assert.match(await b.innerText('.feature'), /1 mano cerrada/);
+  assert.equal(await balance(b), 1000 + net);
 });
 
 test('crear una cuenta sin importar no comparte el historial ni sustituye otra cuenta', async t => {
@@ -131,6 +135,7 @@ test('crear una cuenta sin importar no comparte el historial ni sustituye otra c
   const user = 'beto' + Date.now();
   await p.goto(base);
   await fit(p);
+  await click(p, 'continue');
   await click(p, 'deal');
   await click(p, 'act:4');
   const guest = await saved(p);
@@ -139,7 +144,7 @@ test('crear una cuenta sin importar no comparte el historial ni sustituye otra c
   await p.fill('#account-user', user);
   await p.click('#account-form button');
   await p.waitForSelector('#account-open.good');
-  assert.equal(await p.evaluate(() => db.hands.length), 0);
+  assert.equal(await p.isVisible('.wager-bar'), true);
   assert.equal(await saved(p), guest);
   await click(p, 'account');
   await click(p, 'account:logout');
@@ -150,7 +155,111 @@ test('crear una cuenta sin importar no comparte el historial ni sustituye otra c
   await p.click('#account-form button');
   await p.waitForSelector('#account-message:has-text("ya existe")');
   assert.equal(await saved(p), guest);
-  assert.equal(await p.evaluate(() => db.hands.length), 1);
+  assert.equal(await p.isVisible('.turn.result'), true);
+});
+
+test('una segunda llave requiere verificar la primera y permite entrar sin sustituirla', async t => {
+  const page = await pages(t), a = await page(390), b = await page(1280);
+  const primary = await virtualPasskeys(a), other = await virtualPasskeys(b);
+  const user = 'sol' + Date.now();
+  await Promise.all([a.goto(base),b.goto(base)]);
+  await click(a, 'account');
+  await click(a, 'account:register');
+  await a.fill('#account-user',user);
+  await a.click('#account-form button');
+  await a.waitForSelector('#account-open.good');
+  await click(a, 'account');
+  await click(a, 'account:backup');
+  await click(a, 'account:confirm');
+  await a.waitForSelector('[data-cmd="account:enroll"]');
+  const { credentials } = await primary('getCredentials');
+  await other('addCredential',{credential:credentials[0]});
+  await primary('removeVirtualAuthenticator');
+  await virtualPasskeys(a);
+  await click(a, 'account:enroll');
+  await a.waitForSelector('#account-panel:has-text("Llave de respaldo registrada")');
+  await click(a, 'account:logout');
+  await a.waitForSelector('#account-open:not(.good)');
+  for (const p of [a,b]) {
+    await click(p, 'account');
+    await p.fill('#account-user',user);
+    await p.click('#account-form button');
+    await p.waitForSelector('#account-open.good');
+    await click(p,'account');
+    assert.match(await p.innerText('#account-panel'), /Llave de respaldo registrada/);
+    assert.equal(await p.locator('[data-cmd="account:backup"]').count(),0);
+  }
+});
+
+test('inicio, nivel, rachas y cinco repasos sin alterar la práctica del invitado', async t => {
+  const page = await pages(t), p = await page(390);
+  await p.goto(base);
+  const hand = {p:[3,16],d:[6,17],board:[5,20,24,32,46],ante:25,trips:0};
+  const hands = Array.from({length:9}, (_,i) => ({
+    ...hand, id:i+1, time:100+i, steps:[{s:0,a:4}], result:settle(hand,4)
+  }));
+  const s = {created:1, initial:10000, ante:25, trips:0, hands, refills:[], active:{...hand,id:10,steps:[]}};
+  await p.evaluate(s => localStorage.setItem('mesanorte.uth.v1',JSON.stringify({sessions:[s],selected:0})),s);
+  await p.reload();
+  assert.match(await p.innerText('.xp-meter'),/90 XP/);
+  await click(p, 'continue');
+  await click(p, 'act:4');
+  assert.match(await p.innerText('.hand-xp'), /nivel 2.*\+10 XP.*Racha 10/);
+  await click(p, 'again');
+  await click(p, 'deal');
+  await click(p, 'act:3');
+  const snapshot = await saved(p);
+  await p.reload();
+  assert.deepEqual(await p.locator('.runs b').allTextContents(),['0 aciertos','10 aciertos']);
+  assert.match(await p.innerText('.drill-option'), /Preflop/);
+  await click(p, 'challenge');
+  for(let i=1;i<=5;i++){
+    assert.match(await p.innerText('#dialogTitle'),new RegExp(`${i} de 5`));
+    assert.equal(await p.locator('.drill .face').count(),2);
+    await click(p, 'try:3');
+    await p.waitForSelector('#modal .lesson');
+    if(i<5)await click(p, 'next-review');
+  }
+  assert.match(await p.innerText('.review-final'),/0\/5/);
+  await p.keyboard.press('Escape');
+  await click(p, 'tab:progreso');
+  assert.equal(await p.innerText('.medal strong'),'2');
+  assert.deepEqual(await p.locator('.trend td').allTextContents(),['90.9%','—','—']);
+  assert.equal(await saved(p),snapshot);
+  await click(p,'tab:inicio');
+  await click(p,'friends');
+  assert.equal(await p.isVisible('#room-create'),true);
+});
+
+test('la mesa compacta mantiene en pantalla saldo, cartas, análisis y acciones en ambas orientaciones', async t => {
+  const page = await pages(t), p = await page(390);
+  await p.goto(base);
+  await click(p,'continue');
+  async function checkTable() {
+    for (const [width,height] of [[320,568],[360,640],[390,844],[568,320],[844,390],[640,815],[768,1024]]) {
+      await p.setViewportSize({width,height});
+      await fit(p);
+      const clipped = await p.evaluate(() => {
+        const nodes = document.querySelectorAll('.wallet,.solo .card,.solo .board,.solo .turn button,.solo .wager-bar button,.solo .coach-tools button');
+        return [...nodes].filter(node => {
+          const r = node.getBoundingClientRect();
+          return r.height && (r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || node.scrollWidth > node.clientWidth+2);
+        }).map(node => node.dataset.cmd || node.className);
+      });
+      assert.deepEqual(clipped,[],`${width}x${height}: ${clipped.join(', ')}`);
+    }
+  }
+  await checkTable();
+  await click(p, 'deal');
+  assert.equal(await p.isVisible('#analysis-body'), false);
+  await click(p, 'analysis');
+  assert.equal(await p.isVisible('#analysis-body'), true);
+  assert.equal(await p.locator('#analysis-body .rule-id').count(),0);
+  await click(p,'hint');
+  await p.waitForSelector('#analysis-body .rule-id');
+  await checkTable();
+  await click(p,'act:4');
+  await checkTable();
 });
 
 test('archivo autónomo: sesiones, cálculo avanzado, pagos, historial y recarga sin red', async t => {
@@ -158,12 +267,14 @@ test('archivo autónomo: sesiones, cálculo avanzado, pagos, historial y recarga
   await p.context().setOffline(true);
   await p.goto(new URL('../index.html', import.meta.url).href);
   await fit(p);
+  await click(p, 'continue');
   await click(p, 'deal');
   const own = await hole(p);
   assert.equal(own.length, 2);
   await click(p, 'hint');
   await p.waitForSelector('.coach .rule-id');
   await p.reload();
+  await click(p, 'continue');
   assert.deepEqual(await hole(p), own);
   await click(p, 'act:0');
   await click(p, 'act:2');
@@ -188,12 +299,13 @@ test('archivo autónomo: sesiones, cálculo avanzado, pagos, historial y recarga
   assert.equal(local.sessions.length, 2);
   assert.equal(local.selected, 0);
   assert.deepEqual(local.sessions[0].hands, [first]);
-  assert.equal(await p.evaluate(() => available()), 1500 + first.result.net);
+  assert.equal(await balance(p), 1500 + first.result.net);
 });
 
 test('Edge: enlace y código, corte de red, recarga de pestaña y vuelta a la partida individual', async t => {
   const page = await pages(t), a = await page(1280), b = await page(360), c = await page(390);
   await a.goto(base);
+  await click(a, 'continue');
   await click(a, 'deal');
   const local = await saved(a);
   await click(a, 'tab:amigos');
@@ -396,10 +508,10 @@ test('marcador en vivo: una recarga cambia solo una fila y no la clasificación 
   await click(a, 'room-act:4');
   await b.waitForSelector('#score-rows tr:has-text("Ana") td:nth-child(2):has-text("%")');
   assert.equal(await b.isVisible('#score-rows .badge'), true);
-  assert.equal(await row(b, 'Ana').last().innerText(), await a.evaluate(() => signed(room.me.result.net)));
+  assert.equal(await row(b, 'Ana').last().innerText(), (await a.innerText('.room-result b')).split(' · ').at(-1));
   await b.keyboard.press('Escape');
   assert.equal(await b.getAttribute('#score-toggle', 'aria-expanded'), 'false');
-  const net = await a.evaluate(() => signed(room.me.net));
+  const net = (await a.innerText('#room-net')).replace('Neto de sesión ','');
   await click(a, 'room-finish');
   await click(a, 'room-end');
   await b.waitForSelector('.room-report');
@@ -437,7 +549,7 @@ test('la pestaña con reserva vencida puede volver como jugador nuevo sin reinte
   await a.waitForSelector('#room-error:has-text("venció")');
   assert.equal(a.url(), link);
   assert.equal(await a.locator('[data-cmd="room-return"]').count(), 0);
-  assert.equal(await a.evaluate(()=>sessionStorage.getItem(seatStore(inviteCode()))), null);
+  assert.equal(await a.evaluate(()=>sessionStorage.getItem('uth.seat.'+new URLSearchParams(location.hash.slice(1)).get('mesa'))), null);
   await a.reload();
   await a.fill('#room-join [name=player]', 'Ana <b>');
   await a.click('#room-join button');

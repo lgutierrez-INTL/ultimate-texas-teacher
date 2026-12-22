@@ -1,0 +1,124 @@
+.room-title,.room-row,.room-chat form{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.room-title{padding:12px 0}.room-title h1{font-size:23px}.room-title code{color:var(--gold);letter-spacing:1px}
+.room-intro{max-width:880px;margin:20px auto}.room-intro form{margin-bottom:0}.room-intro input{font-size:16px}
+.room-intro .panel{min-width:0}.room-intro .primary,.room-intro .soft{width:100%}
+.room-arena{container-type:size;position:relative;isolation:isolate;height:clamp(374px,calc(100svh - 371px),560px)}
+.room-arena .rim{inset:6% 4%;z-index:-1;padding:clamp(10px,1.7cqw,20px)}
+.room-arena .board{top:52%;--cw:min(9.3cqw,14.6cqh);gap:calc(.1 * var(--cw))}
+.room-arena .dealer-zone{top:28%;transform:translate(-50%,-50%);--cw:min(6cqw,10cqh);text-align:center}
+.room-arena .seat-label{margin-bottom:1cqh;color:#ffe2a2;letter-spacing:.09em;text-transform:uppercase;font-size:clamp(10px,2.5cqh,13px)}
+.room-arena .pair .card{rotate:none}.room-arena .pair{gap:calc(.12 * var(--cw))}
+.room-seat{position:absolute;display:flex;align-items:center;flex-direction:column;gap:1.3cqh;--cw:min(6cqw,10cqh);width:min(22cqw,211px)}
+.room-seat .minis{flex-wrap:nowrap;gap:calc(.12 * var(--cw))}
+.room-seat .minis>span{width:var(--cw);height:calc(1.39 * var(--cw));min-width:0;padding:0;font-size:calc(.44 * var(--cw));box-shadow:0 3px 6px #00161388}
+.seat-plate{display:flex;align-items:center;width:100%;min-width:0;gap:8px;padding:4px 9px 4px 5px;border-radius:26px 12px 12px 26px;background:linear-gradient(115deg,#25384a,#0c1623 82%);border:1px solid #4a6175;box-shadow:0 5px 14px #020b1688;height:min(14cqh,64px)}
+.seat-avatar{position:relative;flex:none;display:grid;place-items:center;width:min(5.3cqw,10.5cqh,46px);aspect-ratio:1;border-radius:50%;border:2px solid #ffffff66;color:white;font-weight:750;font-size:clamp(13px,3.8cqh,19px);background:linear-gradient(140deg,hsl(var(--hue) 53% 49%),hsl(var(--hue) 64% 23%))}
+.seat-avatar:after{content:"";position:absolute;bottom:-2px;right:0;width:8px;height:8px;background:var(--mint);border:2px solid #0c1623;border-radius:50%}
+.seat-info{min-width:0;flex:1;line-height:1.23}.seat-name,.seat-status{display:flex;align-items:center;gap:5px}
+.seat-name b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:clamp(12px,1.6cqw,15px)}
+.seat-name i{font-style:normal;color:var(--mint);font-size:11px}.seat-name svg{color:var(--gold);flex:none}
+.seat-status{flex-wrap:wrap;gap:0 6px;color:#c6d5e6;font-size:clamp(11px,1.32cqw,13px)}
+.seat-status b{color:var(--gold);white-space:nowrap}.room-seat.ready .seat-status,.room-seat.self .seat-status{color:var(--mint)}
+.room-seat.offline .seat-avatar:after{background:#8393a8}.room-seat.offline .seat-status{color:var(--red)}
+.room-seat.self .seat-plate,.room-seat.ready .seat-plate{border-color:#5ae3ba;background:linear-gradient(110deg,#17413d,#0b2429)}
+.room-seat.self{left:50%;transform:translateX(-50%);bottom:0;width:min(46cqw,264px);--cw:min(11cqw,13.6cqh)}
+.room-seat.north{left:50%;transform:translateX(-50%);top:0;width:min(48cqw,340px);flex-direction:row-reverse;justify-content:center;gap:10px}
+.north .seat-plate{max-width:222px}.room-seat:is(.west,.east,.nw,.ne,.sw,.se){transform:translateY(-50%)}
+.room-seat:is(.west,.nw,.sw){left:1%}.room-seat:is(.east,.ne,.se){right:1%}
+.room-seat:is(.west,.east){top:50%}.room-seat:is(.nw,.ne){top:29%}.room-seat:is(.sw,.se){top:71%}
+.arena-intro{position:absolute;top:51%;left:50%;width:50%;text-align:center;transform:translate(-50%,-50%);color:#ffebbe}
+.arena-intro h2{font:600 clamp(20px,3.2cqw,36px) Georgia,serif}.arena-intro small{color:#d3ede5;margin-top:4px}
+.room-row{margin-top:10px;justify-content:space-between}.room-row p{font-size:14px}.room-row .quiet{min-height:32px}
+.room-bets{display:flex;align-items:center;gap:10px;margin-top:13px}.room-bets .primary{flex:1}.room-bets .secondary{min-width:25%}
+.room-bets .ready-sum{flex:1;color:var(--mint);font-weight:650}.room-bets button{min-height:47px;white-space:normal}
+.room-result{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.room-result>div{min-width:0;flex:1}
+.room-result .soft{padding:9px 12px}.room-result details{font-size:13px;color:var(--muted)}.room-result summary{cursor:pointer}
+.room-stakes{margin:0}.room-stakes fieldset{border:0;padding:0;margin:0 0 20px;min-width:0}
+.room-stakes legend{padding:0;font-size:16px;font-weight:650;margin:0 0 12px}.room-stakes legend small{display:inline;margin-left:6px}
+.room-stakes .rack{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;padding:3px}
+.room-stakes .chipbtn .chip{--coin:clamp(29px,8.2vw,49px)}.room-stakes .chipbtn{justify-self:center;min-width:0}
+.room-stakes .chipbtn.on{outline-offset:2px}.room-stakes .no-trips{border:1px dashed #75869b;width:clamp(29px,8.2vw,49px)}
+.room-stakes .receipt{background:#0c1621;border-radius:12px;padding:10px 15px}
+#bet-warning:not(:empty){margin-top:12px}.room-stakes .primary{flex:1}
+@container (max-width:620px){
+  .room-arena .rim{inset:6% 2%;border-radius:40% / 32%;padding:10px}
+  .room-arena .board{top:50%;--cw:min(15.4cqw,11.8cqh)}
+  .room-arena .dealer-zone{top:26%;--cw:min(11.3cqw,10cqh)}
+  .room-arena .seat-label{font-size:10px;letter-spacing:.04em}
+  .room-seat{width:36%;--cw:min(10cqw,7.3cqh);gap:1cqh}
+  .room-seat:is(.west,.nw,.sw){left:0}.room-seat:is(.east,.ne,.se){right:0}
+  .room-seat:is(.west,.east,.nw,.ne){top:26%}.room-seat:is(.sw,.se){top:74%}
+  .room-seat.north{width:min(82%,265px);gap:7px;--cw:min(11cqw,8cqh)}
+  .room-seat.self{width:min(88%,265px);--cw:min(11.7cqw,12.7cqh);gap:2.2cqh}
+  .seat-plate{height:12.5cqh;gap:4px;padding:2px 4px 2px 3px;border-radius:18px 9px 9px 18px}
+  .seat-avatar{width:clamp(21px,7.7cqw,36px);font-size:13px;border-width:1px}
+  .seat-avatar:after{width:6px;height:6px;border-width:1px}.seat-info{line-height:1.17}
+  .seat-name b{font-size:clamp(11px,min(3.1cqw,3.3cqh),13px)}.seat-name{gap:3px}.seat-status{font-size:clamp(10px,min(2.8cqw,3cqh),12px)}
+  .room-seat:not(.north,.self) .seat-status{display:grid}
+  .room-seat:is(.north,.self) .seat-plate{padding-left:6px;gap:7px}
+  .room-seat:is(.north,.self) .seat-name b{font-size:13px}
+  .room-seat:is(.north,.self) .seat-status{font-size:11px}
+  .arena-intro{width:84%;top:50%}.arena-intro h2{font-size:18px}.arena-intro small{font-size:11px}
+}
+.room-chat{min-width:0}.room-chat form{flex-wrap:nowrap;margin:12px 0 0}.room-chat form[hidden]{display:none}.room-chat input{margin:0;font-size:15px;min-width:0}
+.room-chat .paneltitle,.room-coach .paneltitle{margin-bottom:10px}.room-chat form button,.room-row button{padding:9px 12px}
+#messages{height:190px;overflow:auto;overflow-wrap:anywhere;font-size:14px;scrollbar-gutter:stable}
+#messages p{margin:5px 0}#messages b{color:var(--mint)}#room-error:not(:empty){margin:8px 0}
+#room-clock{color:var(--gold);font-weight:700;font-size:17px;white-space:nowrap;margin-inline:auto}.room-coach .lesson{margin-bottom:0}
+.room-play .stagebar button{height:100%;padding-inline:6px;outline-offset:-3px}
+#score-toggle[aria-expanded=true]{color:var(--gold);box-shadow:inset 0 -2px var(--gold)}
+.room-surface{position:relative}
+#room-scoreboard{position:absolute;inset:0 0 auto auto;width:min(100%,460px);max-height:100%;overflow:auto;overscroll-behavior:contain;
+  background:#111d29;border:1px solid #405064;border-radius:14px;box-shadow:0 12px 35px #000a;padding:0 16px 12px}
+#room-scoreboard table{margin:0 0 10px;table-layout:fixed}
+#room-scoreboard th{position:sticky;top:0;background:#111d29;color:#c4d2df}
+#room-scoreboard th:first-child{width:38%}#room-scoreboard th:last-child{width:36%}
+#room-scoreboard td{overflow-wrap:anywhere;font-weight:600}
+#room-scoreboard .badge{color:var(--gold);background:#392f22;font-size:11px;padding:3px 6px}
+#room-scoreboard small{line-height:1.4}
+.room-report td:first-child{overflow-wrap:anywhere;max-width:130px}.room-report{font-size:clamp(12px,2vw,15px)}
+.room-report th,.room-report td{padding:10px 3px}.room-play{min-width:0}.room-play .turn{margin:14px 0 0;min-height:0}
+.room-play .turn .actions button{min-width:0;flex:auto}
+.room-play .turn .actions{flex:1}.room-play .turn .actions button span{white-space:nowrap}
+.room-play .room-note{margin-top:12px}.room-play .paneltitle{margin-bottom:12px}
+@media(max-width:1040px){nav button svg{display:none}}
+@media(max-width:850px){nav button svg{display:block}}
+@media(max-width:650px){
+  nav button svg{display:none}.room-head{padding:6px var(--pad)}.room-head .quiet{gap:3px;min-height:33px}
+  .room-title h1{font-size:18px}.room-title button{font-size:12px;padding:7px 9px;min-height:34px}
+  .room-title{padding:7px 0;gap:4px 8px}.room-title small{font-size:11px}
+  .room-arena{height:clamp(340px,calc(100svh - 361px),475px)}.room-play .turn .actions{flex-basis:100%}
+  .room-row{gap:7px}.room-row button{font-size:13px}.room-intro{margin:8px 0}
+  .room-bets,.room-result{gap:6px}.room-bets button,.room-result .soft{padding:7px 10px;font-size:13px}
+  .room-bets .secondary{min-width:0}.room-result small,.room-row small{font-size:11px}.room-result .soft{white-space:normal;max-width:44%}
+  .room-result{font-size:13px}.room-report th,.room-report td{padding:9px 2px}
+  .room-play .stagebar button{padding-inline:3px}
+  #room-scoreboard{padding:0 10px 10px}#room-scoreboard table{font-size:13px}
+  #room-scoreboard th,#room-scoreboard td{padding:7px 2px}#room-scoreboard th,#room-scoreboard small{font-size:12px}
+  #room-scoreboard th:first-child{width:40%}#room-scoreboard th:last-child{width:33%}
+  .room-stakes .rack{grid-template-columns:repeat(4,1fr);gap:14px 7px}.room-stakes .chipbtn .chip{--coin:44px}.room-stakes .no-trips{width:44px}
+  .room-stakes legend{margin-bottom:8px}.room-stakes fieldset{margin-bottom:14px}
+}
+@media(max-width:480px){
+  .room-head .quiet span{display:none}
+  .room-title{display:grid;grid-template-columns:max-content 1fr auto;gap:0 6px;padding:4px 0}
+  .room-title h1{grid-column:1/3}.room-title button{grid-column:3;grid-row:1/3}
+  .room-title .push{margin-left:0;font-size:11px}
+}
+@media(max-width:389px){
+  .room-play .stagebar svg{display:none}#room-clock{font-size:14px}
+}
+@media(max-height:700px){
+  .room-head{height:44px;padding-block:0}.room-head .brand{font-size:18px}
+  .room-title{padding-block:3px}.room-play .stagebar{height:31px}
+  .room-play .turn{margin-top:6px;gap:4px}.room-play .turn .actions button{min-height:44px;padding:3px 6px}
+  .room-bets,.room-result{margin-top:6px}.room-bets button,.room-result .soft{padding-block:4px;min-height:40px}
+  .room-result{line-height:1.2}.room-play .room-row{margin-top:4px}
+  dialog:has(.room-stakes){max-height:96dvh}
+  dialog:has(.room-stakes) :is(.dialoghead,.dialogbody){padding:9px 12px}
+  .room-stakes fieldset{margin-bottom:9px}.room-stakes legend small{font-size:11px}
+  .room-stakes .receipt{padding:4px 10px}.room-stakes .receipt>div{padding:4px 0}
+}
+@media(max-width:650px) and (max-height:605px){
+  .room-play .turn-info{display:none}
+}

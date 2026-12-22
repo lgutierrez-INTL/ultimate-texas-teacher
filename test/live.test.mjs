@@ -55,6 +55,10 @@ test('la API privada exige el origen de la app y una sesión incluso para leer l
   assert.equal(guest.status, 401);
   assert.equal(guest.headers.get('Cache-Control'), 'no-store');
   assert.deepEqual(Object.keys(await guest.json()), ['message']);
+  const backup = await fetch('http://127.0.0.1:8787/cuenta/options', {
+    method:'POST', headers, body:JSON.stringify({mode:'confirm'})
+  });
+  assert.equal(backup.status,401);
 });
 
 test('tres conectados: el anfitrión no puede saltarse al tercero y su salida activa un solo reparto', async t => {

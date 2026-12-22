@@ -1,0 +1,156 @@
+.home{max-width:1120px;margin:clamp(8px,4vh,54px) auto 0}
+.home h1{overflow-wrap:anywhere}.home .title>.plain{white-space:nowrap;color:var(--mint);font-size:14px;min-height:40px}
+.home-grid{display:grid;grid-template-columns:1.38fr 1fr;gap:18px}
+.home-grid .panel{padding:clamp(24px,2.7vw,40px);min-width:0}
+.home-grid .feature{position:relative;isolation:isolate;overflow:hidden;border-color:#43826d;background:radial-gradient(ellipse at 84% 12%,#20795e,transparent 60%),linear-gradient(130deg,#0b463c,#0a302c);padding-right:34%}
+.feature:before{content:"";position:absolute;inset:7px;border:1px solid #f7d6983d;border-radius:14px;pointer-events:none}
+.feature h2{font:600 clamp(27px,3vw,43px)/1.07 Georgia,serif;letter-spacing:-.035em;margin:14px 0 9px;color:#fff3d9}
+.feature p{font-size:14px;color:#c9e7dd;min-height:44px}.feature button{margin-top:20px;min-height:47px}
+.kicker{display:block;color:var(--gold);font-size:12px;text-transform:uppercase;font-weight:700;letter-spacing:.105em}
+.hero-art{position:absolute;right:2%;top:50%;width:34%;transform:translateY(-50%);aspect-ratio:1;container-type:inline-size;z-index:-1}
+.hero-art .card{position:absolute;--cw:53cqw;top:10%;left:22%;transform-origin:50% 90%;box-shadow:0 4px 2px #0002,1px 14px 21px #00140ec4,0 0 1px #13261b}
+.hero-art .card:first-child{transform:rotate(-25deg) translate(-14%,-4%)}
+.hero-art .card:nth-child(2){transform:rotate(-5deg) translate(-5%,-12%)}
+.hero-art .card:nth-child(3){transform:rotate(18deg) translate(5%,-4%)}
+.hero-art .chip{--coin:27cqw;position:absolute;left:7%;bottom:6%;transform:rotate(-14deg)}
+.hero-art .chip:last-child{left:29%;bottom:2%;transform:rotate(8deg);box-shadow:0 3px var(--ink),0 4px #0005,0 7px var(--ink),0 12px 15px #001e1888}
+.level-panel{display:flex;flex-direction:column;justify-content:center;gap:24px;background:linear-gradient(140deg,#202e3f,#101924 80%)}
+.rank-row,.runs,.runs>div,.home-option,.home-foot,.hand-xp,.coach-tools{display:flex;align-items:center;gap:18px}
+.medal{flex:none;display:grid;align-content:center;text-align:center;min-width:82px;min-height:82px;padding:8px;border:2px solid #f4c473;border-radius:50%;background:radial-gradient(circle,#4e3c24,#1e201f);box-shadow:inset 0 0 0 4px #1a1e20,inset 0 0 0 5px #ebc68080,0 5px 18px #080c1244}
+.medal small{color:var(--gold);font-size:10px;text-transform:uppercase;letter-spacing:.12em;font-weight:700}
+.medal strong{line-height:1.1;color:#fff1d1;font-size:29px}
+.xp-meter{flex:1;min-width:0}.xp-meter b{color:var(--gold);font-size:20px}
+.xp-meter progress{display:block;border:0;appearance:none;width:100%;height:9px;overflow:hidden;margin:8px 0;border-radius:9px;background:#354456}
+.xp-meter progress::-webkit-progress-bar{background:#354456}
+.xp-meter progress::-webkit-progress-value{background:linear-gradient(90deg,#efac55,#ffdf94);border-radius:9px}
+.xp-meter progress::-moz-progress-bar{background:var(--gold);border-radius:9px}
+.runs{border-top:1px solid #ffffff1a;padding-top:22px}
+.runs>div{flex:1;gap:9px}.runs svg,.option-icon{color:var(--gold)}.runs>div:first-child svg{color:#ff935c}
+.runs b{font-size:17px}.home-option{align-items:flex-start;gap:16px}
+.home-option .kicker{color:#c4d6ed}.home-option p{margin:6px 0 18px;min-height:46px}
+.option-icon{display:grid;place-items:center;border-radius:14px;color:#b2cdff;background:#23354f;width:48px;height:48px;flex:none}
+.drill-option .kicker{color:var(--mint)}.drill-option .option-icon{color:var(--mint);background:#153d38}
+.home-foot{margin:24px 0;gap:9px;font-size:13px;color:var(--muted);justify-content:center}.home-foot svg{flex:none;color:var(--mint)}
+.xp-help{margin-top:15px}.xp-help summary{cursor:pointer;color:var(--muted);font-size:14px}
+.hand-xp{gap:4px;color:var(--gold);font-size:14px;font-weight:650}.level-up{color:var(--mint)}
+.review-final{margin-top:16px;padding:12px;text-align:center;background:#16352e;color:var(--mint);border-radius:12px;font-weight:650}
+.growth{align-items:start;grid-template-rows:auto 1fr}.growth .trend{grid-column:2;grid-row:1/3;align-self:stretch}
+.growth .home-option p{min-height:0;margin-bottom:12px}.trend h2{font-size:19px}.trend table{table-layout:fixed}
+.trend :is(th,td){padding:6px 0 6px 10px}.trend th:first-child{padding-left:0}
+.trend .track{height:4px;margin:4px 0 0}.trend td:nth-child(3) i{background:var(--gold)}.trend td:last-child i{background:#91b9ff}
+.session-stats{flex-wrap:wrap}.session-stats .segment{flex-wrap:wrap}
+.coach-tools [data-cmd=analysis]{display:none}
+@media(min-width:851px){
+  nav{margin-left:0;gap:clamp(12px,1.3vw,24px)}
+}
+@media(min-width:851px) and (max-width:990px),(min-width:1101px) and (max-width:1230px){
+  .head-inner:not(.room-head) .brand i{display:block}
+  .head-inner:not(.room-head) .wallet>svg,.head-inner:not(.room-head) .reload span{display:none}
+}
+@media(max-width:1100px){
+  .solo,.solo aside{display:block}.solo aside{margin-top:8px}
+  .solo .summary,.solo .coach .paneltitle,.solo .table-foot,.solo .coach:not(.expanded) #analysis-body{display:none}
+  .solo .coach{display:flex;flex-direction:column-reverse;padding:5px 10px}
+  .coach-tools{gap:8px}.coach-tools button{flex:1;min-height:40px;font-size:14px;padding:6px}
+  .coach-tools [data-cmd=analysis]{display:flex;color:#bcddd4}
+  #analysis-body{padding:8px;overflow:auto;max-height:clamp(94px,22svh,205px);overscroll-behavior:contain}
+  #analysis-body p,#analysis-body small{margin:4px 0}
+  .solo .table-holder{height:clamp(245px,calc(100svh - 370px),535px)}
+  .solo:has(.expanded) .table-holder{height:clamp(230px,calc(78svh - 370px),460px)}
+  .solo .turn,.solo .wager-bar{margin-top:13px}
+  .solo .stagebar{height:38px}
+  .solo .inplay{--cw:min(15.6cqw,16cqh)}
+}
+@media(max-width:850px){
+  .home{margin-top:0}.home-grid{grid-template-columns:1fr 1fr;gap:12px}
+  .home-grid .panel{padding:20px}.home-grid .feature{padding-right:30%}
+  .home-option{gap:10px}.home-option p{font-size:14px}.option-icon{width:36px;height:36px}
+  .level-panel{gap:16px}.runs{padding-top:15px}.rank-row,.runs{gap:12px}.runs b{font-size:15px}
+  .medal{min-width:67px;min-height:67px}.medal strong{font-size:24px}
+  .home .feature button{padding-inline:12px;font-size:13px}
+  .feature h2{font-size:25px}.kicker{font-size:11px}
+}
+@media(max-width:700px){
+  .home-grid{grid-template-columns:minmax(0,1fr)}.home .title{min-height:52px;flex-wrap:nowrap}
+  .home .title>.plain{font-size:13px}.home-grid .feature{padding:19px 33% 19px 20px}
+  .feature h2{margin:8px 0;font-size:clamp(23px,6.2vw,31px)}
+  .feature p{font-size:13px;min-height:0}.feature button{min-height:42px;margin-top:13px}
+  .home-grid .panel:not(.feature),.level-panel{padding:15px}.hero-art{width:min(32%,150px);right:3%}
+  .home-option{gap:12px}.home-option p{min-height:0;margin:4px 0 10px}.home-option button{min-height:39px;padding:7px 12px}
+  .medal{min-width:60px;min-height:60px}.medal strong{font-size:21px}
+  .level-panel{gap:11px}.xp-meter b{font-size:17px}.xp-meter progress{margin:5px 0;height:7px}
+  .runs{padding-top:10px}.runs small,.xp-meter small{font-size:12px}
+  .runs>div{gap:6px}.home-foot{margin:16px 0}.growth{grid-template-columns:minmax(0,1fr)}
+  .growth .trend{grid-column:auto;grid-row:auto}.growth{grid-template-rows:auto}
+  .trend table{font-size:13px}.trend th{font-size:12px}.session-stats .segment{width:100%}
+  .session-stats .segment button{flex:1;padding:0 2px}
+  .title.session-title{min-height:44px;padding:5px 0;justify-content:space-between}
+  .title.session-title h1{display:none}
+  .solo .stagebar{height:33px}.solo .turn{margin:9px 2px 0;gap:6px}
+  .solo .turn-info{gap:3px 8px}.solo .turn-info strong{font-size:15px}
+  .solo .turn-info small,.hand-xp{font-size:12px}
+  .solo .result .turn-info small{display:none}
+  .solo .wager-bar{gap:10px 4px}.solo .turn .actions button{min-height:47px}
+  .solo .table-holder{height:clamp(222px,calc(100svh - 369px),500px)}
+  .solo:has(.expanded) .table-holder{height:clamp(217px,calc(78svh - 321px),440px)}
+  .solo .livebet .stack{--coin:min(7.4cqw,9cqh)}
+  .solo .stakes{bottom:11%}.solo .seat-label{font-size:clamp(10px,4cqh,13px)}
+  .solo .monogram strong{font-size:min(10cqw,11cqh)}
+  .solo .eyeline{font-size:min(3cqw,4cqh)}
+  .solo .ruletext{font-size:min(3cqw,4cqh)}
+}
+@media(max-width:480px){
+  .solo .table-holder{height:clamp(222px,calc(100svh - 344px),500px)}
+  nav{justify-content:space-between;height:40px}nav button{font-size:clamp(11px,3.2vw,13px);flex:none;gap:3px}
+  .head-inner:not(.room-head){padding-top:7px}
+  .solo .turn-info{flex-wrap:wrap}.solo .result button{font-size:13px;padding-inline:5px}
+  .coach-tools button{font-size:13px;padding:4px}
+}
+@media(max-width:360px){
+  .solo .deal{min-width:0;font-size:13px}.solo .deal small{font-size:11px}
+  .solo .selector button{padding:0 7px}.solo .wager-bar{margin-inline:1px}
+  .home-grid .feature{padding-right:32%;padding-left:16px}.home .feature button{padding:7px 10px}
+  .runs b{font-size:13px}.runs svg{width:18px}.runs small{font-size:11px}
+}
+@media(max-width:700px) and (max-height:700px){
+  .session-title:has(+ .solo .expanded),.solo:has(.expanded) .turn:not(.result) .turn-info{display:none}
+  .solo:has(.expanded) .table-holder{height:clamp(205px,calc(100svh - 368px),332px)}
+  .solo:has(.expanded) .stagebar{height:29px}
+  .solo aside{margin-top:5px}.solo .coach{padding-block:3px}
+  #analysis-body{padding:4px;max-height:105px;font-size:13px}
+  #analysis-body .lesson{font-size:13px}#analysis-body h3{display:none}
+  .solo .fan{--cw:13cqh}
+}
+@media(min-width:540px) and (max-width:1100px) and (max-height:520px){
+  body:has(.solo) .head-inner{height:44px;flex-wrap:nowrap;padding-block:0;gap:8px}
+  body:has(.solo) .brand span,body:has(.solo) nav svg,body:has(.solo) .wallet :is(em,small){display:none}
+  body:has(.solo) .brand svg{width:22px}
+  body:has(.solo) nav{order:0;flex:1;gap:4px;height:100%;justify-content:space-evenly}
+  body:has(.solo) nav button{flex:none;font-size:clamp(11px,1.75vw,14px)}
+  body:has(.solo) .wallet{padding-left:6px;gap:3px}body:has(.solo) .wallet strong{font-size:13px}
+  body:has(.solo) :is(.iconbtn,.reload){width:29px;height:29px;padding:0}
+  .title.session-title:has(+ .solo){display:flex;min-height:38px;padding:3px 0;justify-content:space-between}
+  .title.session-title :is(h1,.help){display:none}.title.session-title button{min-height:30px;padding:3px 8px}
+  .solo{display:grid;height:calc(100svh - 90px);grid-template-columns:minmax(0,1fr) 35%;gap:4px 10px;grid-template-rows:26px auto minmax(0,1fr);grid-template-areas:"steps actions" "felt actions" "felt tools"}
+  .solo .table-panel{display:contents}.solo .stagebar,.solo:has(.expanded) .stagebar{grid-area:steps;height:26px}
+  .solo .steps span:not(.now),.solo .steps span:before{display:none}
+  .solo .table-holder,.solo:has(.expanded) .table-holder{grid-area:felt;height:100%}
+  .solo .rim{padding:8px}.solo .fan{--cw:13cqh}
+  .solo .monogram strong{font-size:10cqh}.solo .eyeline,.solo .ruletext{font-size:4cqh}
+  .solo .spot{font-size:4.6cqh}.solo .livebet .stack{--coin:9cqh}
+  .solo .seat-label{font-size:10px}.solo .livebet{font-size:10px}
+  .solo .turn,.solo .wager-bar{grid-area:actions;margin:3px 0;flex-wrap:wrap;gap:6px}
+  .solo .turn-info{display:block;width:100%}.solo .turn-info strong{font-size:14px}
+  .solo .turn-info small{display:none}.solo .actions{width:100%;gap:4px}
+  .solo .turn .actions button,.solo .result button{min-width:0;min-height:42px;font-size:12px;padding:4px}
+  .solo .result .primary{flex:1.45;white-space:normal}.solo .result .primary svg{display:none}
+  .solo .wager-bar{display:flex;justify-content:center}
+  .solo .rack{display:grid;grid-template-columns:repeat(4,1fr);flex-basis:100%;gap:8px;justify-items:center}
+  .solo .chipbtn .chip{--coin:clamp(27px,4.8vw,38px)}
+  .solo .selector{padding:1px;flex-direction:row}.solo .selector button{font-size:12px;padding:2px 5px}
+  .solo .deal{gap:0;min-width:0;padding:4px 6px;min-height:35px;flex-direction:column;font-size:12px}
+  .solo .deal svg{display:none}.solo .deal small{font-size:11px}
+  .solo aside{grid-area:tools;min-height:0;margin:0}.solo .coach{max-height:100%;padding:4px}
+  .coach-tools button{font-size:12px;padding:2px;min-height:32px}
+  .coach-tools svg{display:none}#analysis-body{max-height:none;min-height:0;padding:4px}
+}

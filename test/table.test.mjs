@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newTable, enter, command, dealIfReady, expire, SeatExpired, snapshot, syncReservations, TableError } from '../worker/table.mjs';
-import { advancedDecision, plays, settle } from '../worker/rules.generated.mjs';
+import { advancedDecision, plays, settle } from '../src/rules.mjs';
 
 function fixture(n = 2, seconds = 10) {
   const t = newTable('ABCDEFGHJK', seconds), online = new Set();

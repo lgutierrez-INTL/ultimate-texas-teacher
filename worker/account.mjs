@@ -3,7 +3,8 @@ import {
   generateRegistrationOptions, generateAuthenticationOptions,
   verifyRegistrationResponse, verifyAuthenticationResponse
 } from '@simplewebauthn/server';
-import { practiceCopy } from './rules.generated.mjs';
+import { isoBase64URL } from '@simplewebauthn/server/helpers';
+import { practiceCopy } from '../src/rules.mjs';
 
 const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
 export async function keyDigest(secret) {
@@ -11,6 +12,7 @@ export async function keyDigest(secret) {
 }
 
 const algorithms = [-7, -257];
+const ceremonies = ['options', 'register', 'login', 'confirm', 'backup'];
 const challengeLife = 120_000;
 const sessionLife = 8 * 60 * 60 * 1000;
 const reply = (status, message) => Response.json({ message }, { status });
@@ -32,14 +34,14 @@ export async function accountRequest(request, env, url) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   const action = url.pathname.slice('/cuenta/'.length);
   const user = request.headers.get('X-Player');
-  if (url.search || !['options', 'register', 'login', 'load', 'save', 'logout'].includes(action) ||
+  if (url.search || ![...ceremonies, 'load', 'save', 'logout'].includes(action) ||
       request.method !== 'POST' || request.headers.get('Content-Type') !== 'application/json') {
     return Response.json({ message: 'Solicitud de cuenta no válida.' }, { status: 400, headers });
   }
   if (!user || !/^[a-z0-9][a-z0-9_-]{2,19}$/.test(user)) {
     return Response.json({ message: 'Usa de 3 a 20 letras sin acentos, números, guion o guion bajo.' }, { status: 400, headers });
   }
-  const access = ['options', 'register', 'login'].includes(action);
+  const access = ceremonies.includes(action);
   const key = request.headers.get('CF-Connecting-IP') || 'local';
   const result = access && !(await env.ACCOUNT_ATTEMPTS.limit({ key })).success
     ? busy() : await env.ACCOUNTS.getByName(user).fetch(request);
@@ -65,62 +67,89 @@ export class Account extends DurableObject {
       const user = request.headers.get('X-Player');
       const origin = this.env.APP_ORIGIN, rpID = new URL(origin).hostname;
       const sessions = (await store.get('sessions') ?? []).filter(s => s.until > now);
-      if (action === 'options' || action === 'login' || action === 'register') {
+      const mode = action === 'options' ? data.mode : action;
+      const needsSession = !['register', 'login'].includes(mode);
+      let digest;
+      if (needsSession) {
+        const auth = request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/);
+        digest = auth && await keyDigest(auth[1]);
+        if (!sessions.some(s => s.digest === digest)) return reply(401, 'La sesión venció. Vuelve a verificar tu llave.');
+      }
+      if (ceremonies.includes(action)) {
         const account = await store.get('account');
         const challenges = (await store.get('challenges') ?? []).filter(c => c.until > now);
-        if (action === 'options') {
-          if (!['register', 'login'].includes(data.mode)) return invalid();
-          if (data.mode === 'register' && account) return reply(409, 'Ese usuario ya existe. Inicia sesión o elige otro.');
+        if (needsSession && !account) return denied();
+        if (needsSession && account.backup) return reply(409, 'Ya tienes una llave de respaldo registrada.');
+        async function issue(purpose) {
           if (challenges.length >= 8) return busy();
-          const options = data.mode === 'register' ? await generateRegistrationOptions({
+          const options = purpose === 'register' || purpose === 'backup' ? await generateRegistrationOptions({
             rpID, rpName: 'Ultimate Texas Teacher', userName: user, userDisplayName: user,
             timeout: challengeLife, supportedAlgorithmIDs: algorithms,
+            ...(purpose === 'backup' ? {
+              userID: isoBase64URL.toBuffer(account.handle),
+              excludeCredentials: [{ id: account.credential.id }]
+            } : {}),
             authenticatorSelection: { residentKey: 'required', userVerification: 'required' }
           }) : await generateAuthenticationOptions({ rpID, timeout: challengeLife, userVerification: 'required' });
-          challenges.push({ challenge: options.challenge, mode: data.mode, handle: options.user?.id, until: now + challengeLife });
+          challenges.push({ challenge: options.challenge, mode: purpose, digest, handle: options.user?.id, until: now + challengeLife });
           await store.put('challenges', challenges);
           await store.setAlarm(challenges[0].until);
           return Response.json(options);
         }
-        const index = challenges.findIndex(c => c.mode === action && c.challenge === data.challenge);
+        if (action === 'options') {
+          if (!['register', 'login', 'confirm'].includes(mode)) return invalid();
+          if (mode === 'register' && account) return reply(409, 'Ese usuario ya existe. Inicia sesión o elige otro.');
+          return issue(mode);
+        }
+        const index = challenges.findIndex(c => c.mode === action && c.challenge === data.challenge && c.digest === digest);
         if (index < 0) return denied();
         const [attempt] = challenges.splice(index, 1);
         // Consume before verification, including failed ceremonies and concurrent submissions.
         await store.put('challenges', challenges);
         const response = data.credential;
+        const creating = action === 'register' || action === 'backup';
         if (action === 'register' && account) return denied();
-        if (action === 'login' && (!account || response?.id !== account.credential.id ||
-            response?.response?.userHandle !== account.handle)) return denied();
+        const credential = [account?.credential, account?.backup].find(key => key && key.id === response?.id);
+        if (!creating && (!credential || response?.response?.userHandle !== account.handle)) return denied();
         const check = { response, expectedChallenge: attempt.challenge, expectedOrigin: origin,
           expectedRPID: rpID, expectedTopOrigin: origin, requireUserVerification: true };
         let verified;
         try {
-          verified = action === 'register'
+          verified = creating
             ? await verifyRegistrationResponse({ ...check, supportedAlgorithmIDs: algorithms })
-            : await verifyAuthenticationResponse({ ...check, credential: account.credential });
+            : await verifyAuthenticationResponse({ ...check, credential });
         } catch (err) {
           console.warn('Verificación de llave rechazada:', err.name);
           return denied();
         }
         if (!verified.verified) return denied();
+        if (!creating) credential.counter = verified.authenticationInfo.newCounter;
+        if (action === 'confirm') {
+          await store.put('account', account);
+          // Only a fresh assertion in this session can authorize enrollment.
+          return issue('backup');
+        }
+        if (action === 'backup') {
+          const backup = verified.registrationInfo.credential;
+          if (backup.id === account.credential.id || attempt.handle !== account.handle) return denied();
+          await store.put('account', { ...account, backup });
+          return Response.json({ hasBackup: true });
+        }
         const identity = account ?? { handle: attempt.handle, credential: verified.registrationInfo.credential };
-        if (account) identity.credential.counter = verified.authenticationInfo.newCounter;
         const token = hex(crypto.getRandomValues(new Uint8Array(32)));
         sessions.push({ digest: await keyDigest(token), until: now + sessionLife });
         await store.put({ account: identity, sessions: sessions.slice(-8) });
         const state = await store.get('progress');
-        return Response.json({ token, revision: state?.revision ?? 0, progress: state?.progress ?? null });
+        return Response.json({ token, hasBackup: !!identity.backup, revision: state?.revision ?? 0, progress: state?.progress ?? null });
       }
-      const auth = request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/);
-      const digest = auth && await keyDigest(auth[1]);
-      if (!sessions.some(s => s.digest === digest)) return reply(401, 'La sesión venció. Vuelve a verificar tu llave.');
       if (action === 'logout') {
         await store.put('sessions', sessions.filter(s => s.digest !== digest));
         return Response.json({ signedOut: true });
       }
       const state = await store.get('progress');
       const revision = state?.revision ?? 0;
-      if (action === 'load') return Response.json({ revision, progress: state?.progress ?? null });
+      if (action === 'load') return Response.json({ revision, hasBackup: !!(await store.get('account'))?.backup,
+        progress: state?.progress ?? null });
       if (action !== 'save' || !Number.isSafeInteger(data.revision) ||
           typeof data.writeId !== 'string' || !/^[a-f0-9-]{36}$/.test(data.writeId)) return invalid();
       if (data.revision !== revision) {

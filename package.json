@@ -6,17 +6,19 @@
     "node": ">=22.15"
   },
   "scripts": {
-    "rules": "node scripts/rules.mjs",
+    "build": "node scripts/pages.mjs build",
     "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --var APP_ORIGIN:http://localhost:8788",
     "preview": "node scripts/pages.mjs",
     "configure": "node scripts/pages.mjs configure",
-    "test": "npm run rules && node --test test/table.test.mjs test/progress.test.mjs",
+    "domain": "node scripts/domain.mjs",
+    "test": "node --test test/table.test.mjs test/progress.test.mjs",
     "test:live": "node --test test/live.test.mjs test/browser.test.mjs"
   },
   "dependencies": {
     "@simplewebauthn/server": "^14.2.1"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright-core": "^1.66.1",
     "wrangler": "^4.40.0",
     "ws": "^8.23.4"

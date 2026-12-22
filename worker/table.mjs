@@ -1,6 +1,6 @@
 import {
   actionSets, advancedDecision, chips, DEFAULT_BANK, drawCards, MAX_BANK, plays, settle, visible
-} from './rules.generated.mjs';
+} from '../src/rules.mjs';
 
 export class TableError extends Error {}
 export class SeatExpired extends TableError {}

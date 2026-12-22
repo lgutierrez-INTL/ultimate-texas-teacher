@@ -6,11 +6,21 @@
 
 **En línea:** GitHub Pages sirve el mismo archivo. Las mesas se comunican por WebSocket con `wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev`. Las cuentas usan HTTPS en `/cuenta/` del mismo Worker de Cloudflare, con almacenamiento separado de las mesas. El servidor acepta el origen de Pages y la CSP restringe las conexiones al Worker configurado.
 
+## Entrenamiento y niveles
+
+**Inicio** permite empezar o continuar la sesión individual seleccionada, jugar con amigos o practicar cinco manos. Una invitación abre directamente la mesa o el formulario de ingreso con el código. En celulares, **Ver análisis** despliega el entrenador bajo las acciones. Abrir el análisis no pide una pista: toca **Pista** para ver la recomendación de la etapa actual.
+
+- **Experiencia:** cada decisión correcta según la guía avanzada, con o sin pista, vale 10 XP al cerrar la mano. Empiezas en el nivel 1 y subes un nivel cada 100 XP. Una decisión incorrecta interrumpe la racha de aciertos consecutivos, pero no resta XP ni borra tu mejor racha.
+- **Progreso:** se reconstruyen la experiencia y las rachas a partir de las manos cerradas de todas tus sesiones individuales, ordenadas por hora de cierre. Incluye el historial anterior. La tabla muestra el porcentaje de aciertos por etapa en las últimas 100 manos, en bloques de hasta 20. «—» significa que no hubo decisiones en esa etapa. Los filtros inferiores se aplican solo a la sesión seleccionada.
+- **Reto de cinco manos:** prioriza la etapa con más errores en esas 100 manos; en empate, la de mayor proporción de errores. Recupera tus fallos más recientes y completa el reto con situaciones nuevas de la misma etapa. Si no hay errores, combina las tres etapas. En **Progreso → Dónde mejorar** también puedes repasar todos los errores del periodo elegido.
+
+Ni las fichas ganadas o perdidas ni las recargas cambian tus XP. Los repasos, retos y mesas privadas no modifican tu nivel, racha ni resultados individuales. El progreso del invitado es independiente del de la cuenta.
+
 ## Cuenta y progreso entre dispositivos
 
 1. Abre el sitio web directamente en un navegador actualizado. En **Cuenta → Crear cuenta** elige un usuario de 3 a 20 caracteres (letras sin acentos, dígitos, guion o guion bajo; empieza con letra o número). No distingue mayúsculas. No uses información personal. Puedes copiar tus sesiones de invitado marcando la casilla; el original se conserva aparte.
-2. Crea una **llave de acceso** con el gestor de tu dispositivo. La huella, el rostro o el PIN se comprueban en el dispositivo; la app no los recibe. Guarda la llave en un gestor sincronizado o usa una llave física compatible. No hay recuperación por correo ni contraseña: si pierdes la única llave y su respaldo, no podrás recuperar la cuenta.
-3. La práctica se guarda automáticamente: sesiones, saldo ficticio, recargas, historial, decisiones, pistas usadas y manos en curso. Espera a ver **Sincronizado** en Cuenta antes de cambiar de dispositivo. En el otro, entra con el mismo usuario y la misma llave (el navegador puede ofrecer usar tu teléfono). Si ya estabas conectado, pulsa **Traer de la nube**. No se sincronizan chat, invitaciones, accesos ni fondos de las mesas multijugador. Los nombres de mesa siguen siendo alias, no identidades verificadas.
+2. Crea una **llave de acceso** con el gestor de tu dispositivo. La huella, el rostro o el PIN se comprueban en el dispositivo; la app no los recibe. En **Cuenta → Añadir llave de respaldo** verifica tu llave actual y registra la segunda en otro gestor o en una llave física distinta. Si pasa más de dos minutos, vuelve a iniciar ese paso. No hay recuperación por correo ni contraseña: si pierdes todas tus llaves, no podrás recuperar la cuenta.
+3. La práctica se guarda automáticamente: sesiones, saldo ficticio, recargas, historial, decisiones, pistas usadas y manos en curso. Espera a ver **Sincronizado** en Cuenta antes de cambiar de dispositivo. En el otro, entra con el mismo usuario y cualquiera de tus llaves (el navegador puede ofrecer usar tu teléfono). Si ya estabas conectado, pulsa **Traer de la nube**. No se sincronizan chat, invitaciones, accesos ni fondos de las mesas multijugador. Los nombres de mesa siguen siendo alias, no identidades verificadas.
 4. Si pierdes internet, mantén la pestaña abierta: los cambios pendientes se conservan en memoria y se reintentan al recuperar la conexión. También puedes pulsar **Guardar ahora**. Si otro dispositivo guardó antes, la app no sobreescribe su versión. Exporta el historial que quieras conservar y confirma **Descartar y traer de la nube** para usar la versión más reciente. No se fusionan dos partidas simultáneas.
 5. **Cerrar sesión** vuelve al guardado de invitado. Al cerrar o recargar la página se pierde el acceso en memoria y debes volver a identificarte. El servidor acepta la sesión por un máximo de ocho horas. Las cuentas no caducan al vencer una mesa. El límite por copia es de 2 MB; si se rebasa, la app avisa y no sustituye la copia anterior.
 
@@ -38,6 +48,7 @@ Usa Node.js 22 actualizado (mínimo 22.15) o 24, npm y Microsoft Edge instalado.
 
 ```sh
 npm ci
+npm run build
 npm test
 npm run dev
 ```
@@ -52,27 +63,35 @@ npm run test:live
 
 La prueba usa clientes WebSocket independientes contra Wrangler y contextos aislados de Edge con Playwright. Los autenticadores virtuales de prueba permiten simular una llave sincronizada sin pedir acceso al gestor de contraseñas real. Tarda más de dos minutos porque espera las alarmas reales de las etapas y de la reserva de asiento sin actividad. Cubre también una partida sin red desde el archivo. Para usar Chrome instalado, define `BROWSER_CHANNEL=chrome`. Detén los dos servidores con `Ctrl+C`. `.wrangler/` contiene el estado local y no se versiona.
 
-**Después de modificar el script integrado**, regenera el hash de la CSP antes de abrir el archivo o publicarlo. Para el destino actual, usa `npm run configure -- wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev` y luego `npm test`. La vista local recalcula su propio hash. No habilites la ejecución arbitraria de scripts en línea.
+**Edita `src/`, no `index.html`.** Después de modificar el cliente o las reglas, ejecuta `npm run build` y luego `npm test`. Incluye el `index.html` regenerado en la revisión. La vista local compila en memoria y puede mostrar cambios que todavía no están en el archivo autónomo. Las pruebas comprueban que ambos corresponden a las fuentes y que la CSP autoriza únicamente el script integrado.
+
+## Dominio propio antes de habilitar cuentas
+
+El sitio conserva el origen actual hasta que el propietario elija y controle un dominio. **Decídelo antes de registrar cuentas reales**: las llaves actuales están vinculadas al nombre de dominio, no a la ruta. Cambiarlo no traslada las llaves, el almacenamiento local ni las reservas del navegador. Si ya hay usuarios, no cambies el origen sin un plan de migración.
+
+1. Verifica la propiedad en GitHub y sigue la [guía de dominios de Pages](https://docs.github.com/es/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site). Es preferible un subdominio dedicado que solo aloje esta app.
+2. Para una instalación nueva, ejecuta `npm run domain -- juega.ejemplo.com` **sustituyendo el ejemplo** por el nombre verificado. Esto solo prepara `CNAME` y el origen HTTPS exacto del Worker en `wrangler.toml`. No compra el dominio, no publica y no cambia DNS. El destino `workers.dev` puede permanecer igual.
+3. Revisa ambos cambios antes de autorizar el despliegue. Configura el dominio en Pages antes de apuntar DNS; para un subdominio de este repositorio, el registro DNS CNAME debe apuntar a `lgutierrez-intl.github.io`, sin ruta. Con el certificado listo, exige HTTPS. Comprueba que el sitio, las invitaciones y la creación y uso de ambas llaves funcionan en ese origen antes de abrir registros.
 
 ## Activación en Cloudflare y GitHub Pages
 
 El dominio de esta instalación ya está configurado. Los siguientes pasos son para publicar actualizaciones o configurar una instalación propia. Vincular GitHub a Cloudflare no crea el Worker ni activa el multijugador por sí solo.
 
 1. En **Workers & Pages** de Cloudflare confirma la cuenta, el plan **Workers Free**, los [límites de Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) y tu subdominio `workers.dev`. No se necesita contratar un plan ni crear una base D1. No actives despliegues automáticos sobre la rama de desarrollo.
-2. Desde la raíz de la revisión que quieras publicar, con `npm ci` ejecutado, usa `npx wrangler login` y `npx wrangler whoami` para confirmar la cuenta. `npx wrangler deploy --dry-run` solo compila. Verifica `APP_ORIGIN` en `wrangler.toml`: para este sitio es `https://lgutierrez-intl.github.io`, **sin** ruta ni barra final. Si cambia el dominio del sitio, actualiza el origen exacto y vuelve a desplegar el Worker.
+2. Desde la raíz de la revisión que quieras publicar, con `npm ci`, `npm run build` y `npm test` ejecutados, usa `npx wrangler login` y `npx wrangler whoami` para confirmar la cuenta. `npx wrangler deploy --dry-run` solo compila. Verifica `APP_ORIGIN` en `wrangler.toml`: sin dominio propio es `https://lgutierrez-intl.github.io`, **sin** ruta ni barra final.
 3. Solo al autorizar la publicación, ejecuta `npx wrangler deploy`. Conserva la migración `v1` (`Table`/`TABLES`) y la nueva `v2` (`Account`/`ACCOUNTS`), ambas SQLite. Revisa que el identificador de `ACCOUNT_ATTEMPTS` sea exclusivo en tu cuenta. Copia el origen HTTPS real que devuelve Wrangler y cambia únicamente `https` por `wss` para el siguiente paso.
-4. Si cambia el destino, ejecuta `npm run configure -- wss://ultimate-texas-teacher.TU-SUBDOMINIO.workers.dev` sustituyendo el ejemplo por el host real en minúsculas, sin ruta. Esto actualiza `TABLE_ENDPOINT`, los orígenes HTTPS y WebSocket en `connect-src` y el hash del script. No admite comodines. Revisa el diff; no pongas tokens, claves de asiento ni credenciales en el HTML. `npm run configure -- off` desactiva las conexiones en el archivo sin cambiar el Worker.
+4. Si cambia el destino, ejecuta `npm run configure -- wss://ultimate-texas-teacher.TU-SUBDOMINIO.workers.dev` sustituyendo el ejemplo por el host real en minúsculas, sin ruta. Esto actualiza `src/endpoint.json` y regenera el HTML, los orígenes HTTPS y WebSocket en `connect-src` y el hash del script. No admite comodines. Revisa el diff; no pongas tokens, claves de asiento ni credenciales en el HTML. `npm run configure -- off` desactiva las conexiones en el archivo sin cambiar el Worker.
 5. Publica el `index.html` configurado en la fuente de Pages del repositorio (**Settings → Pages**, rama `main`, raíz si se publica desde rama). Conserva la ruta del sitio para no cambiar el acceso al guardado individual. Abre el sitio HTTPS desde dos dispositivos, crea una mesa y comprueba el enlace, una mano y la reconexión. Si el navegador rechaza el WebSocket, revisa el origen de Pages, el destino `wss` y la CSP antes de cambiar permisos.
 
 ## Implementación
 
-`scripts/rules.mjs` extrae el bloque marcado en `index.html` antes de compilar el Worker y ejecutar las pruebas. Edita ahí las reglas compartidas, no en `worker/rules.generated.mjs`. Ambos modos usan el mismo muestreo sin reemplazo con Web Crypto, evaluador, pagos y estrategia avanzada.
+El cliente y el Worker importan `src/rules.mjs` directamente. Ambos modos usan el mismo muestreo sin reemplazo con Web Crypto, evaluador, pagos y estrategia avanzada. `src/training.mjs` calcula las métricas y los retos sin guardar contadores independientes. `src/training-view.js` presenta el inicio y el progreso, `src/ui.js` contiene los componentes comunes y `src/passkeys.js` el acceso WebAuthn. `scripts/build.mjs` empaqueta `src/app.js` y sus módulos con esbuild, integra los estilos en `src/shell.html` y calcula el hash del script. No se requieren dependencias de ejecución externas para abrir el HTML.
 
 Cada código dirige a un Durable Object. Su alarma se programa con el vencimiento más próximo entre los accesos pendientes, la etapa, las reservas y la mesa, en la misma transacción SQLite que el estado. Funciona aunque nadie esté conectado. Antes de admitir una conexión también se revisan las reservas vencidas. En mesas anteriores, un asiento desconectado sin marca de tiempo recibe los 120 segundos completos desde la primera detección. Los identificadores de jugador no se reutilizan al liberar plazas.
 
 El servidor asocia el asiento al socket, guarda solo el resumen SHA-256 de la clave de reanudación y envía una vista específica por jugador. La clave se presenta en el primer mensaje del WebSocket, nunca en la URL. La cuenta de práctica no reemplaza esa clave ni permite recuperar asientos por nombre.
 
-Cada usuario tiene un Durable Object de cuenta. `@simplewebauthn/server` verifica el origen, dominio, presencia, verificación del usuario y desafíos de un solo uso con duración de dos minutos. El dominio de la página es el RP ID; las rutas de un mismo dominio comparten origen. Aloja solo contenido de confianza en ese origen y elige un dominio estable antes de registrar usuarios: cambiar de dominio requiere planear la migración de las llaves. El límite de solicitudes de acceso se aplica por IP y ubicación de Cloudflare, no identifica jugadores.
+Cada usuario tiene un Durable Object de cuenta. `@simplewebauthn/server` verifica el origen, dominio, presencia, verificación del usuario y desafíos de un solo uso con duración de dos minutos. Una segunda llave requiere una nueva verificación de la primera en la misma sesión. Ambas tienen contadores independientes y ninguna sustituye a la otra. El dominio de la página es el RP ID; las rutas de un mismo dominio comparten origen. El límite de solicitudes de acceso se aplica por IP y ubicación de Cloudflare, no identifica jugadores.
 
 Las sesiones usan credenciales aleatorias en memoria, enviadas en el encabezado de autorización, nunca en enlaces ni en el guardado del navegador. El servidor conserva solo sus resúmenes y vencimientos; cerrar sesión los revoca cuando hay conexión. Las copias tienen una revisión para detectar conflictos y un identificador de escritura para reintentos. Se validan cartas, apuestas y decisiones, y se recalculan los pagos. La práctica privada procede del cliente: no acredita resultados competitivos ni puede modificar el marcador de una mesa.
 
