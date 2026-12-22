@@ -7,11 +7,14 @@
   },
   "scripts": {
     "rules": "node scripts/rules.mjs",
-    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --var APP_ORIGIN:http://127.0.0.1:8788",
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --var APP_ORIGIN:http://localhost:8788",
     "preview": "node scripts/pages.mjs",
     "configure": "node scripts/pages.mjs configure",
-    "test": "npm run rules && node --test test/table.test.mjs",
+    "test": "npm run rules && node --test test/table.test.mjs test/progress.test.mjs",
     "test:live": "node --test test/live.test.mjs test/browser.test.mjs"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "^14.2.1"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",

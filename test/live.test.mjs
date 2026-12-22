@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import WebSocket from 'ws';
 
-const url = 'ws://127.0.0.1:8787', origin = 'http://127.0.0.1:8788';
+const url = 'ws://127.0.0.1:8787', origin = 'http://localhost:8788';
 async function client(t, name, code, secret, seconds = 30) {
   const ws = new WebSocket(url + (code ? '/mesa/' + code : '/nueva'), { origin });
   t.after(() => ws.close());
@@ -40,6 +40,21 @@ test('el Worker rechaza otros orígenes', async () => {
   const ws = new WebSocket(url + '/nueva', { origin: 'https://example.org' });
   const [err] = await once(ws, 'error');
   assert.match(err.message, /403/);
+});
+
+test('la API privada exige el origen de la app y una sesión incluso para leer la práctica', async () => {
+  const api = 'http://127.0.0.1:8787/cuenta/load';
+  const headers = { Origin: origin, 'Content-Type': 'application/json', 'X-Player': 'prueba-local' };
+  const preflight = await fetch(api, { method: 'OPTIONS', headers });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), origin);
+  const wrong = await fetch(api, { method: 'OPTIONS', headers: { Origin: 'https://example.org' } });
+  assert.equal(wrong.status, 403);
+  assert.equal(wrong.headers.get('Access-Control-Allow-Origin'), null);
+  const guest = await fetch(api, { method: 'POST', headers, body: '{}' });
+  assert.equal(guest.status, 401);
+  assert.equal(guest.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(Object.keys(await guest.json()), ['message']);
 });
 
 test('tres conectados: el anfitrión no puede saltarse al tercero y su salida activa un solo reparto', async t => {

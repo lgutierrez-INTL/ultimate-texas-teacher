@@ -17,3 +17,16 @@ class_name = "Table"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Table"]
+
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Account"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Account"]
+
+[[ratelimits]]
+name = "ACCOUNT_ATTEMPTS"
+namespace_id = "1501"
+simple = { limit = 30, period = 60 }

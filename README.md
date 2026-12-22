@@ -2,9 +2,17 @@
 
 [Sitio en GitHub Pages](https://lgutierrez-intl.github.io/ultimate-texas-teacher/). Práctica en español de México contra el crupier, sin dinero real.
 
-**Individual:** basta abrir `index.html`, incluso sin internet. El historial, las sesiones y el saldo individual siguen en el almacenamiento local del navegador. No se envían al servidor.
+**Invitado:** basta abrir `index.html`, incluso sin internet. El historial, las sesiones y el saldo de práctica se guardan en ese navegador. Solo se copian a una cuenta si lo eliges al registrarte.
 
-**En línea:** GitHub Pages sirve el mismo archivo. Las mesas se comunican por WebSocket con `wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev`, un Worker de Cloudflare con Durable Objects SQLite. El servidor acepta solicitudes de la aplicación en el origen de Pages, no visitas directas desde la barra de direcciones. La CSP solo permite conexiones al Worker configurado.
+**En línea:** GitHub Pages sirve el mismo archivo. Las mesas se comunican por WebSocket con `wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev`. Las cuentas usan HTTPS en `/cuenta/` del mismo Worker de Cloudflare, con almacenamiento separado de las mesas. El servidor acepta el origen de Pages y la CSP restringe las conexiones al Worker configurado.
+
+## Cuenta y progreso entre dispositivos
+
+1. Abre el sitio web directamente en un navegador actualizado. En **Cuenta → Crear cuenta** elige un usuario de 3 a 20 caracteres (letras sin acentos, dígitos, guion o guion bajo; empieza con letra o número). No distingue mayúsculas. No uses información personal. Puedes copiar tus sesiones de invitado marcando la casilla; el original se conserva aparte.
+2. Crea una **llave de acceso** con el gestor de tu dispositivo. La huella, el rostro o el PIN se comprueban en el dispositivo; la app no los recibe. Guarda la llave en un gestor sincronizado o usa una llave física compatible. No hay recuperación por correo ni contraseña: si pierdes la única llave y su respaldo, no podrás recuperar la cuenta.
+3. La práctica se guarda automáticamente: sesiones, saldo ficticio, recargas, historial, decisiones, pistas usadas y manos en curso. Espera a ver **Sincronizado** en Cuenta antes de cambiar de dispositivo. En el otro, entra con el mismo usuario y la misma llave (el navegador puede ofrecer usar tu teléfono). Si ya estabas conectado, pulsa **Traer de la nube**. No se sincronizan chat, invitaciones, accesos ni fondos de las mesas multijugador. Los nombres de mesa siguen siendo alias, no identidades verificadas.
+4. Si pierdes internet, mantén la pestaña abierta: los cambios pendientes se conservan en memoria y se reintentan al recuperar la conexión. También puedes pulsar **Guardar ahora**. Si otro dispositivo guardó antes, la app no sobreescribe su versión. Exporta el historial que quieras conservar y confirma **Descartar y traer de la nube** para usar la versión más reciente. No se fusionan dos partidas simultáneas.
+5. **Cerrar sesión** vuelve al guardado de invitado. Al cerrar o recargar la página se pierde el acceso en memoria y debes volver a identificarte. El servidor acepta la sesión por un máximo de ocho horas. Las cuentas no caducan al vencer una mesa. El límite por copia es de 2 MB; si se rebasa, la app avisa y no sustituye la copia anterior.
 
 ## Jugar con amigos
 
@@ -34,7 +42,7 @@ npm test
 npm run dev
 ```
 
-Deja Wrangler corriendo en `127.0.0.1:8787`. En otra terminal ejecuta `npm run preview` y abre **http://127.0.0.1:8788/** en navegadores o perfiles distintos. Respeta la IP y el puerto: no se permite `localhost` como origen alternativo. La vista local modifica en memoria el destino y la CSP únicamente en la respuesta HTTP. No modifica `index.html` ni abre el servicio a la red.
+Deja Wrangler corriendo en `127.0.0.1:8787`. En otra terminal ejecuta `npm run preview` y abre **http://localhost:8788/** en navegadores o perfiles distintos. Usa `localhost`, no la IP: WebAuthn requiere un nombre de dominio y el Worker comprueba el origen exacto. El servidor local escucha solo en `127.0.0.1`. La vista local actualiza en memoria el destino y la CSP, sin modificar `index.html`. Las llaves de prueba de `localhost` no funcionan en producción.
 
 Con ambos procesos activos, ejecuta en una tercera terminal:
 
@@ -42,7 +50,9 @@ Con ambos procesos activos, ejecuta en una tercera terminal:
 npm run test:live
 ```
 
-La prueba usa clientes WebSocket independientes contra Wrangler y abre contextos aislados de Edge con Playwright. Tarda más de dos minutos porque espera las alarmas reales de las etapas y de la reserva de asiento sin actividad. Cubre también una partida sin red desde el archivo. Para usar Chrome instalado, define `BROWSER_CHANNEL=chrome`. Detén los dos servidores con `Ctrl+C`. `.wrangler/` contiene el estado local y no se versiona.
+La prueba usa clientes WebSocket independientes contra Wrangler y contextos aislados de Edge con Playwright. Los autenticadores virtuales de prueba permiten simular una llave sincronizada sin pedir acceso al gestor de contraseñas real. Tarda más de dos minutos porque espera las alarmas reales de las etapas y de la reserva de asiento sin actividad. Cubre también una partida sin red desde el archivo. Para usar Chrome instalado, define `BROWSER_CHANNEL=chrome`. Detén los dos servidores con `Ctrl+C`. `.wrangler/` contiene el estado local y no se versiona.
+
+**Después de modificar el script integrado**, regenera el hash de la CSP antes de abrir el archivo o publicarlo. Para el destino actual, usa `npm run configure -- wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev` y luego `npm test`. La vista local recalcula su propio hash. No habilites la ejecución arbitraria de scripts en línea.
 
 ## Activación en Cloudflare y GitHub Pages
 
@@ -50,8 +60,8 @@ El dominio de esta instalación ya está configurado. Los siguientes pasos son p
 
 1. En **Workers & Pages** de Cloudflare confirma la cuenta, el plan **Workers Free**, los [límites de Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) y tu subdominio `workers.dev`. No se necesita contratar un plan ni crear una base D1. No actives despliegues automáticos sobre la rama de desarrollo.
 2. Desde la raíz de la revisión que quieras publicar, con `npm ci` ejecutado, usa `npx wrangler login` y `npx wrangler whoami` para confirmar la cuenta. `npx wrangler deploy --dry-run` solo compila. Verifica `APP_ORIGIN` en `wrangler.toml`: para este sitio es `https://lgutierrez-intl.github.io`, **sin** ruta ni barra final. Si cambia el dominio del sitio, actualiza el origen exacto y vuelve a desplegar el Worker.
-3. Solo al autorizar la publicación, ejecuta `npx wrangler deploy`. La migración `v1` crea la clase SQLite `Table` con el enlace `TABLES`. Conserva esa migración en actualizaciones. Copia el origen HTTPS real que devuelve Wrangler y cambia únicamente `https` por `wss` para el siguiente paso.
-4. Si cambia el destino, ejecuta `npm run configure -- wss://ultimate-texas-teacher.TU-SUBDOMINIO.workers.dev` sustituyendo el ejemplo por el host real en minúsculas, sin ruta. Esto cambia juntos `TABLE_ENDPOINT` y `connect-src` en `index.html` y no admite comodines. Revisa el diff; no pongas tokens, claves de asiento ni credenciales en el HTML. `npm run configure -- off` desactiva la conexión en el archivo sin cambiar el Worker.
+3. Solo al autorizar la publicación, ejecuta `npx wrangler deploy`. Conserva la migración `v1` (`Table`/`TABLES`) y la nueva `v2` (`Account`/`ACCOUNTS`), ambas SQLite. Revisa que el identificador de `ACCOUNT_ATTEMPTS` sea exclusivo en tu cuenta. Copia el origen HTTPS real que devuelve Wrangler y cambia únicamente `https` por `wss` para el siguiente paso.
+4. Si cambia el destino, ejecuta `npm run configure -- wss://ultimate-texas-teacher.TU-SUBDOMINIO.workers.dev` sustituyendo el ejemplo por el host real en minúsculas, sin ruta. Esto actualiza `TABLE_ENDPOINT`, los orígenes HTTPS y WebSocket en `connect-src` y el hash del script. No admite comodines. Revisa el diff; no pongas tokens, claves de asiento ni credenciales en el HTML. `npm run configure -- off` desactiva las conexiones en el archivo sin cambiar el Worker.
 5. Publica el `index.html` configurado en la fuente de Pages del repositorio (**Settings → Pages**, rama `main`, raíz si se publica desde rama). Conserva la ruta del sitio para no cambiar el acceso al guardado individual. Abre el sitio HTTPS desde dos dispositivos, crea una mesa y comprueba el enlace, una mano y la reconexión. Si el navegador rechaza el WebSocket, revisa el origen de Pages, el destino `wss` y la CSP antes de cambiar permisos.
 
 ## Implementación
@@ -60,7 +70,11 @@ El dominio de esta instalación ya está configurado. Los siguientes pasos son p
 
 Cada código dirige a un Durable Object. Su alarma se programa con el vencimiento más próximo entre los accesos pendientes, la etapa, las reservas y la mesa, en la misma transacción SQLite que el estado. Funciona aunque nadie esté conectado. Antes de admitir una conexión también se revisan las reservas vencidas. En mesas anteriores, un asiento desconectado sin marca de tiempo recibe los 120 segundos completos desde la primera detección. Los identificadores de jugador no se reutilizan al liberar plazas.
 
-El servidor asocia el asiento al socket, guarda solo el resumen SHA-256 de la clave de reanudación y envía una vista específica por jugador. La clave se presenta en el primer mensaje del WebSocket, nunca en la URL. No hay cuentas ni recuperación de clave por nombre.
+El servidor asocia el asiento al socket, guarda solo el resumen SHA-256 de la clave de reanudación y envía una vista específica por jugador. La clave se presenta en el primer mensaje del WebSocket, nunca en la URL. La cuenta de práctica no reemplaza esa clave ni permite recuperar asientos por nombre.
+
+Cada usuario tiene un Durable Object de cuenta. `@simplewebauthn/server` verifica el origen, dominio, presencia, verificación del usuario y desafíos de un solo uso con duración de dos minutos. El dominio de la página es el RP ID; las rutas de un mismo dominio comparten origen. Aloja solo contenido de confianza en ese origen y elige un dominio estable antes de registrar usuarios: cambiar de dominio requiere planear la migración de las llaves. El límite de solicitudes de acceso se aplica por IP y ubicación de Cloudflare, no identifica jugadores.
+
+Las sesiones usan credenciales aleatorias en memoria, enviadas en el encabezado de autorización, nunca en enlaces ni en el guardado del navegador. El servidor conserva solo sus resúmenes y vencimientos; cerrar sesión los revoca cuando hay conexión. Las copias tienen una revisión para detectar conflictos y un identificador de escritura para reintentos. Se validan cartas, apuestas y decisiones, y se recalculan los pagos. La práctica privada procede del cliente: no acredita resultados competitivos ni puede modificar el marcador de una mesa.
 
 El marcador resta del acumulado de sesión los valores de la última recarga aceptada para ese asiento. Las mesas anteriores sin ese registro conservan los totales disponibles y la marca si ya hubo recargas; la siguiente recarga establece el nuevo punto de partida.
 

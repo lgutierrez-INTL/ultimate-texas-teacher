@@ -1,5 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { command, dealIfReady, enter, expire, newTable, SeatExpired, snapshot, syncReservations, TableError } from './table.mjs';
+import { accountRequest, keyDigest } from './account.mjs';
+export { Account } from './account.mjs';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const lifetime = 24 * 60 * 60 * 1000;
@@ -8,6 +10,7 @@ export default {
   fetch(request, env) {
     const url = new URL(request.url);
     if (request.headers.get('Origin') !== env.APP_ORIGIN) return new Response(null, { status: 403 });
+    if (url.pathname.startsWith('/cuenta/')) return accountRequest(request, env, url);
     if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response(null, { status: 426 });
     }
@@ -24,10 +27,9 @@ export default {
   }
 };
 
-async function seatKey(secret) {
+function seatKey(secret) {
   if (typeof secret !== 'string' || !/^[0-9a-f]{64}$/.test(secret)) throw new TableError('Acceso no válido.');
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
-  return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+  return keyDigest(secret);
 }
 
 function parse(raw) {

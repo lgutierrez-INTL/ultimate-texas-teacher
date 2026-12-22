@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
-const base = 'http://127.0.0.1:8788/';
+const base = 'http://localhost:8788/';
 const click = (p, cmd) => p.click(`[data-cmd="${cmd}"]`);
 const saved = p => p.evaluate(() => localStorage.getItem('mesanorte.uth.v1'));
 const hole = p => p.locator('.player-zone .face, .room-seat.self .face').evaluateAll(cards => cards.map(c => c.ariaLabel));
@@ -56,6 +56,102 @@ async function pages(t) {
     return p;
   };
 }
+
+async function virtualPasskeys(p) {
+  const client = await p.context().newCDPSession(p);
+  await client.send('WebAuthn.enable');
+  const { authenticatorId } = await client.send('WebAuthn.addVirtualAuthenticator', { options: {
+    protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
+    hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true
+  } });
+  return async (method, args = {}) => client.send(`WebAuthn.${method}`, { authenticatorId, ...args });
+}
+
+test('cuenta con llave: dos dispositivos, guardado sin red, conflicto y regreso al invitado', async t => {
+  const page = await pages(t), a = await page(1280), b = await page(360);
+  const first = await virtualPasskeys(a), second = await virtualPasskeys(b);
+  const user = 'ana' + Date.now();
+  await Promise.all([a.goto(base), b.goto(base)]);
+  await click(a, 'deal');
+  await click(a, 'hint');
+  const guest = await saved(a), cards = await hole(a);
+  await click(a, 'account');
+  await click(a, 'account:register');
+  await a.fill('#account-user', user);
+  await a.check('#account-form [name=copy]');
+  await a.click('#account-form button');
+  await a.waitForSelector('#account-open.good');
+  assert.deepEqual(await hole(a), cards);
+  assert.equal(await saved(a), guest);
+  const { credentials } = await first('getCredentials');
+  assert.equal(credentials.length, 1);
+  await second('addCredential', { credential: credentials[0] });
+  await click(b, 'account');
+  await fit(b);
+  await b.fill('#account-user', user.toUpperCase());
+  await b.click('#account-form button');
+  await b.waitForSelector('#account-open.good');
+  assert.deepEqual(await hole(b), cards);
+  assert.equal(await saved(b), null);
+  await b.context().setOffline(true);
+  await click(b, 'act:4');
+  await b.waitForSelector('#sync-warning:not(:empty)');
+  await b.context().setOffline(false);
+  await b.waitForSelector('#account-open.good');
+  const net = await b.evaluate(() => db.hands[0].result.net);
+  await click(a, 'act:3');
+  await a.waitForSelector('#sync-warning:has-text("Otro dispositivo")');
+  await click(a, 'account');
+  await click(a, 'account:load');
+  await click(a, 'account:discard-load');
+  await a.waitForSelector('#account-open.good');
+  assert.equal(await a.evaluate(() => db.hands[0].result.play), 4);
+  assert.equal(await a.evaluate(() => available()), 1000 + net);
+  assert.equal(await a.evaluate(() => db.hands[0].steps[0].hint), true);
+  await click(a, 'account');
+  await click(a, 'account:logout');
+  await a.waitForSelector('#account-open:not(.good)');
+  assert.equal(await saved(a), guest);
+  assert.deepEqual(await hole(a), cards);
+  assert.equal(await a.evaluate(() => db.hands.length), 0);
+  assert.equal(await b.evaluate(() => localStorage.length + sessionStorage.length), 0);
+  await b.reload();
+  assert.equal(await b.evaluate(() => db.hands.length), 0);
+  await click(b, 'account');
+  await b.fill('#account-user', user);
+  await b.click('#account-form button');
+  await b.waitForSelector('#account-open.good');
+  assert.equal(await b.evaluate(() => db.hands.length), 1);
+  assert.equal(await b.evaluate(() => available()), 1000 + net);
+});
+
+test('crear una cuenta sin importar no comparte el historial ni sustituye otra cuenta', async t => {
+  const page = await pages(t), p = await page(320);
+  await virtualPasskeys(p);
+  const user = 'beto' + Date.now();
+  await p.goto(base);
+  await fit(p);
+  await click(p, 'deal');
+  await click(p, 'act:4');
+  const guest = await saved(p);
+  await click(p, 'account');
+  await click(p, 'account:register');
+  await p.fill('#account-user', user);
+  await p.click('#account-form button');
+  await p.waitForSelector('#account-open.good');
+  assert.equal(await p.evaluate(() => db.hands.length), 0);
+  assert.equal(await saved(p), guest);
+  await click(p, 'account');
+  await click(p, 'account:logout');
+  await p.waitForSelector('#account-open:not(.good)');
+  await click(p, 'account');
+  await click(p, 'account:register');
+  await p.fill('#account-user', user);
+  await p.click('#account-form button');
+  await p.waitForSelector('#account-message:has-text("ya existe")');
+  assert.equal(await saved(p), guest);
+  assert.equal(await p.evaluate(() => db.hands.length), 1);
+});
 
 test('archivo autónomo: sesiones, cálculo avanzado, pagos, historial y recarga sin red', async t => {
   const page = await pages(t), p = await page(375);

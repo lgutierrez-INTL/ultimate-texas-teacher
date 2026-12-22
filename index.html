@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1017">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CkisRwaJuTfM8FbB64pOiVKga/5ozuMLA4kb7Gv9gsY='; style-src 'unsafe-inline'; img-src data:; connect-src wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev https://ultimate-texas-teacher.texas-teacher-mx.workers.dev; base-uri 'none'; form-action 'none'">
 <title>Ultimate Texas Teacher</title>
 <style>
 :root{color-scheme:dark;--bg:#0a0f15;--panel:#121b25;--line:#26323f;--muted:#a0afbe;--white:#f3f6f8;--mint:#66e5bc;--gold:#f5ca79;--red:#ff8888;--pad:clamp(18px,3.6vw,66px)}
@@ -317,6 +317,24 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{pad
 @media(max-width:650px) and (max-height:605px){
   .room-play .turn-info{display:none}
 }
+#account-open:is(.good,.bad,.pending):after{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+#account-open.pending{color:var(--gold)}
+#account-panel .segment button{flex:1;min-height:38px}
+#account-panel .segment{margin-bottom:18px}
+#account-panel input:not([type=checkbox]){font-size:17px}
+#account-panel .consent{display:flex;align-items:flex-start;gap:10px;margin:15px 0;font-size:14px;color:var(--white)}
+#account-panel input[type=checkbox]{margin:2px 0;width:18px;height:18px;flex-shrink:0;accent-color:var(--mint)}
+#account-panel .receipt{margin-bottom:16px}
+#account-panel .receipt b{overflow-wrap:anywhere;text-align:right}
+#account-panel #sync-status{max-width:72%;font-size:14px;color:var(--mint)}
+#account-panel form{margin-bottom:0}
+#account-panel .primary,#account-panel .secondary{white-space:normal}
+#account-message:empty,#sync-warning:empty{display:none}
+#account-message{margin:14px 0 0}#sync-warning{padding:8px var(--pad);background:#43252b;color:#ffdddd;font-size:14px}
+@media(min-width:851px) and (max-width:1280px){
+  nav button svg{display:none}nav{gap:12px;margin-left:0}.head-inner{gap:12px}
+}
+@media(max-width:389px){nav button{font-size:12px;gap:3px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -327,6 +345,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{pad
 </defs></svg>
 <header id="header"></header>
 <div id="warning" role="alert" hidden></div>
+<div id="sync-warning" role="alert"></div>
 <main id="main"></main>
 <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
 <div id="notice" role="status"></div>
@@ -658,6 +677,59 @@ function recommend(hole,board){
   const {action,rule_id}=advancedDecision(hole,board);
   return {action,rule_id};
 }
+// Only individual practice belongs in an account. Rebuild payouts from cards and moves.
+function practiceCopy(data){
+  const bank=v=>Number.isInteger(v)&&v>0&&v<=MAX_BANK;
+  const date=v=>Number.isSafeInteger(v)&&v>=0&&v<=8640000000000000;
+  const stake=s=>s&&chips.includes(s.ante)&&(s.trips===0||chips.includes(s.trips));
+  const cards=(arr,n)=>Array.isArray(arr)&&arr.length===n&&arr.every(c=>Number.isInteger(c)&&c>=0&&c<52);
+  function hand(h,id,closed){
+    if(!stake(h)||h.id!==id||!cards(h.p,2)||!cards(h.d,2)||!cards(h.board,5)||
+      new Set(h.p.concat(h.d,h.board)).size!==9||!Array.isArray(h.steps)||h.steps.length>(closed?3:2))return null;
+    const steps=[];
+    for(const [s,d] of h.steps.entries()){
+      if(!d||d.s!==s||!actionSets[s].includes(d.a)||(d.a!==0&&(!closed||s!==h.steps.length-1)))return null;
+      const step={s,a:d.a,hint:!!d.hint};
+      if(typeof d.rule_id==='string'&&/^[A-Z0-9_-]{1,16}$/.test(d.rule_id))step.rule_id=d.rule_id;
+      if(d.ev!==undefined){
+        if(!Array.isArray(d.ev)||d.ev.length!==2||!d.ev.every(Number.isFinite)||
+           ![d.n,d.w,d.l].every(v=>Number.isSafeInteger(v)&&v>=0)||d.n===0||d.w+d.l>d.n)return null;
+        Object.assign(step,{ev:d.ev,n:d.n,w:d.w,l:d.l});
+      }
+      steps.push(step);
+    }
+    const copy={id,p:h.p,d:h.d,board:h.board,ante:h.ante,trips:h.trips,steps,hint:!!h.hint};
+    if(closed){
+      const play=steps.at(-1)?.a;
+      if(!play||!date(h.time))return null;
+      copy.time=h.time;copy.result=settle(copy,play);
+    }
+    return copy;
+  }
+  if(!Array.isArray(data?.sessions)||!Number.isInteger(data.selected)||!data.sessions[data.selected])return null;
+  const sessions=[];
+  for(const s of data.sessions){
+    if(!stake(s)||!bank(s.initial)||!date(s.created)||!Array.isArray(s.hands)||!Array.isArray(s.refills))return null;
+    const refills=[],hands=[];
+    let funds=s.initial;
+    for(const r of s.refills){
+      if(!r||!date(r.time)||!bank(r.value))return null;
+      refills.push({time:r.time,value:r.value});funds+=r.value;
+    }
+    for(const h of s.hands){
+      const copy=hand(h,hands.length+1,true);
+      if(!copy)return null;
+      hands.push(copy);funds+=copy.result.net;
+    }
+    const active=s.active==null?null:hand(s.active,hands.length+1,false);
+    if(s.active!=null&&!active)return null;
+    if(active)funds-=2*active.ante+active.trips;
+    if(funds<0||!Number.isSafeInteger(funds*2))return null;
+    sessions.push({initial:s.initial,created:s.created,ante:s.ante,trips:s.trips,sound:!!s.sound,
+      showLast:!!s.showLast&&!active&&hands.length>0,refills,hands,active});
+  }
+  return {sessions,selected:data.selected};
+}
 // FIN REGLAS COMPARTIDAS
 const unseen=known=>fullDeck.filter(c=>!known.includes(c));
 // Compare both Play sizes against every possible dealer pair on a completed board.
@@ -700,6 +772,7 @@ async function flopEV(p,flop){
   return {ev:[check/n,raise/n],n,w,l};
 }
 const icons={
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>',
   cards:'<rect x="8" y="4" width="12" height="17" rx="2" transform="rotate(12 14 12)"/><path d="m5 18-3-13q0-1 2-1l4-1m5 7 3 3-3 2-2-3Z"/>',
   stats:'<path d="M4 20h16M6 16v-5m6 5V5m6 11V8"/>',
   history:'<path d="M3 11a9 9 0 1 1 3 8M3 4v7h7m2-4v5l3 2"/>',
@@ -753,6 +826,7 @@ const invested=h=>amount(h)+(h.result?Math.max(h.result.play,0)*h.ante:0);
 const STORE='mesanorte.uth.v1';
 const fresh=(initial=DEFAULT_BANK)=>({initial,created:Date.now(),ante:100,trips:0,sound:false,showLast:false,refills:[],hands:[],active:null});
 let sessions=[fresh()], db=sessions[0], cache=null, blocked=false, volatile=false;
+let account=null;
 const sessionNo=()=>sessions.indexOf(db)+1;
 const validBank=n=>Number.isInteger(n)&&n>=1&&n<=MAX_BANK;
 function warn(text){$('warning').hidden=false;$('warning').textContent=text;}
@@ -771,6 +845,7 @@ try {
   warn('No se pudo cargar el guardado local. Esta sesión es temporal; exporta tu historial antes de cerrar. '+e.message);
 }
 function save(){
+  if(account){queueSync();return;}
   if(volatile||blocked)return;
   try{
     if(localStorage.getItem(STORE)!==cache){
@@ -783,7 +858,7 @@ function save(){
   }
 }
 window.addEventListener('storage',e=>{
-  if(e.key===STORE&&!volatile&&e.newValue!==cache){blocked=true;warn('La mesa cambió en otra pestaña. Recarga esta página para continuar.');}
+  if(!account&&e.key===STORE&&!volatile&&e.newValue!==cache){blocked=true;warn('La mesa cambió en otra pestaña. Recarga esta página para continuar.');}
 });
 let tab='mesa', target='ante', advice=null, analyzing=false, anim=null, timer, ctx, attempt=null;
 let historyMode='all',street='all',page=0,range=0,showMotion=false;
@@ -842,6 +917,7 @@ const idButton=(cmd,text,cls='',extra='')=>`<button type="button" class="${cls}"
 const topButton=(cmd,img,label,cls='iconbtn')=>idButton(cmd,icon(img),cls,`title="${label}" aria-label="${label}"`);
 function header(){
   if(tab==='amigos'&&connection){
+    $('sync-warning').textContent='';
     $('header').innerHTML=`<div class="head-inner room-head">
       <div class="brand"><span>Ultimate Texas <i>Teacher</i></span></div>
       <div class="tools">${idButton('room-exit','Salir<span> de la mesa</span>','quiet','aria-label="Salir de la mesa"')}</div>
@@ -851,10 +927,12 @@ function header(){
   }
   $('header').innerHTML=`<div class="head-inner">
     <button class="brand" data-cmd="tab:mesa" aria-label="Ultimate Texas Teacher · Mesa">${spade}<span>Ultimate Texas <i>Teacher</i></span></button>
-    <nav>${[['mesa','cards','Mesa'],['amigos','shield','En línea'],['progreso','stats','Progreso'],['historial','history','Historial']].map(([k,img,t])=>idButton('tab:'+k,icon(img)+t,tab===k?'active':'',tab===k?'aria-current="page"':'')).join('')}</nav>
+    <nav>${[['mesa','cards','Mesa'],['amigos','shield','En línea'],['progreso','stats','Progreso'],['historial','history','Historial']].map(([k,img,t])=>idButton('tab:'+k,icon(img)+t,tab===k?'active':'',tab===k?'aria-current="page"':'')).join('')}
+    ${idButton('account',icon('user')+'Cuenta','','id="account-open" aria-haspopup="dialog"')}</nav>
     <div class="tools">${topButton('sound',db.sound?'sound':'mute',db.sound?'Silenciar':'Activar sonido')}${topButton('guide','guide','Guía y reglas')}</div>
     <div class="wallet">${icon('wallet',21)}<button class="balance-btn" data-cmd="wallet" title="Ver saldo o iniciar una sesión"><small>${tab==='amigos'?'Saldo individual':'Saldo ficticio'}</small><strong>${money(available())} <em>MXN</em></strong></button>
     ${idButton('reload',icon('plus',17)+'<span>Recargar</span>','reload','aria-label="Recargar saldo ficticio"')}</div></div>`;
+  syncStatus();
 }
 function bettingSpot(k,name,value,enabled){
   const inside=`<span class="spot-name">${name}</span><span class="spot-ring">${value?chip(value,'stack'):k==='trips'?icon('plus',23):spade}</span>
@@ -1048,7 +1126,7 @@ function progressView(){
     <div class="receipt"><div>Saldo inicial<b>${money(db.initial)}</b></div><div>Recargas (${db.refills.length})<b>${money(reloads())}</b></div>
     <div>Resultado de la sesión<b>${signed(net(db.hands))}</b></div>${db.active?`<div>En juego<b>−${money(amount(db.active))}</b></div>`:''}<div>Disponible<b>${money(available())} MXN</b></div></div>
     ${idButton('edit-bank','Editar saldo inicial '+icon('next',14),'plain bank-edit')}</section></div>
-    <div class="bottomline"><small>El saldo es ficticio. Los datos se guardan en este navegador para esta ubicación del archivo.</small>${idButton('export',icon('down',16)+' Exportar CSV','secondary',db.hands.length?'':'disabled')}</div>`;
+    <div class="bottomline"><small>El saldo es ficticio. ${account?'Tu práctica se sincroniza con tu cuenta.':'Como invitado, tu progreso se guarda solo en este navegador.'}</small>${idButton('export',icon('down',16)+' Exportar CSV','secondary',db.hands.length?'':'disabled')}</div>`;
 }
 function filtered(){
   return db.hands.filter(h=>gradedSteps(h).some(d=>(street==='all'||d.s===Number(street))&&
@@ -1102,7 +1180,7 @@ function guide(){
     <p>Los importes y las recargas no afectan tu precisión. Se marcan las pistas y se separa el resultado de Trips. La casa conserva ventaja incluso con la mejor estrategia.</p>
     <h3>Sesiones y saldo</h3><p>Con <b>Nueva sesión</b> eliges el saldo inicial y empiezas sin manos, decisiones ni recargas. Toca el número de sesión para retomar otra, incluso a media mano. Cada sesión conserva su historial, estadísticas y exportación.</p>
     <p>Para empezar con una cantidad exacta, toca <b>Saldo ficticio → Nueva sesión</b>. El botón <b>+</b> abre Recargar, que suma dinero al disponible. En <b>Progreso → Editar saldo inicial</b> cambias solo la base: las recargas, el resultado y las apuestas en curso siguen contando.</p>
-    <p>El progreso y la mano en curso se guardan localmente. Abre siempre este archivo en la misma ruta y navegador, fuera del modo privado.</p>
+    <p>Como invitado, tu progreso se guarda en este navegador. En <b>Cuenta</b> puedes crear una llave de acceso y sincronizar tu práctica, incluso una mano a medias. En otro dispositivo entra con el mismo usuario y la misma llave. Si ya tenías la cuenta abierta, pulsa <b>Traer de la nube</b>. No se sincronizan los chats ni los accesos a mesas privadas.</p>
     <div class="links"><a href="https://wizardofodds.com/games/ultimate-texas-hold-em/" target="_blank" rel="noopener noreferrer">Reglas y pagos ↗</a><a href="https://wizardofodds.com/games/ultimate-texas-hold-em/strategy/" target="_blank" rel="noopener noreferrer">Estrategia avanzada ↗</a></div>`);
 }
 function reloadModal(required=0){
@@ -1279,6 +1357,7 @@ function addFunds(v){
 function command(raw){
   const [key,v]=raw.split(':'),n=Number(v);
   if(key.startsWith('room-')){roomCommand(key,n);return;}
+  if(key==='account'){accountCommand(v);return;}
   if(blocked&&!['guide','payout','close','export','detail','tab','movements'].includes(key)){
     flash('Actualiza la página para sincronizar el saldo.');return;
   }
@@ -1342,15 +1421,224 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('change',e=>{if(e.target.id==='street'){street=e.target.value;page=0;render();}});
 document.addEventListener('submit',e=>{
   e.preventDefault();
+  if(e.target.id==='account-form'){authenticate(e.target);return;}
   if(e.target.id.startsWith('room-')){roomSubmit(e.target);return;}
   if(blocked){$('modal').close();return;}
   if(e.target.id==='recharge')addFunds($('initial').valueAsNumber);
   if(e.target.id==='start-session'||e.target.id==='adjust-bank')setBank(e.target.id==='start-session');
 });
 const TABLE_ENDPOINT='wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev';
+const ACCOUNT_ENDPOINT=TABLE_ENDPOINT.replace(/^ws/,'http')+'/cuenta/';
+const escapeText=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+async function accountRequest(action,user,body={},token){
+  const headers={'Content-Type':'application/json','X-Player':user};
+  if(token)headers.Authorization='Bearer '+token;
+  const res=await fetch(ACCOUNT_ENDPOINT+action,{method:'POST',headers,body:JSON.stringify(body),
+    cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(20000)});
+  if(!res.headers.get('Content-Type')?.includes('application/json'))throw Error('No se pudo consultar la cuenta. Inténtalo más tarde.');
+  const data=await res.json();
+  if(!res.ok)throw Object.assign(Error(data.message||'No se pudo completar la operación.'),{status:res.status});
+  return data;
+}
+function accountError(err){
+  if(err.name==='NotAllowedError'||err.name==='AbortError')return 'Se canceló el acceso o no se encontró la llave. Puedes volver a intentar.';
+  if(err.name==='TimeoutError'||err instanceof TypeError)return 'No se pudo conectar. Revisa tu conexión y vuelve a intentar.';
+  return err.message;
+}
+function syncStatus(){
+  const btn=$('account-open'),a=account;
+  const text=!a?'Invitado':a.error|| (a.dirty?'Cambios pendientes':'Sincronizado');
+  if(btn){
+    btn.className=!a?'':a.error?'bad':a.dirty?'pending':'good';
+    btn.title=a?`${a.user} · ${text}`:'Inicia sesión o crea una cuenta';
+  }
+  if($('sync-status')){
+    $('sync-status').textContent=text;
+    $('sync-status').classList.toggle('bad',!!a?.error);
+  }
+  $('sync-warning').textContent=a?.error&&!connection?`${a.error} Abre Cuenta para resolverlo.`:'';
+}
+function queueSync(){
+  const a=account;
+  if(a.pending)a.changedWhileSaving=true;
+  a.dirty=true;
+  clearTimeout(a.timer);
+  if(!a.error)a.timer=setTimeout(()=>syncPractice(a),400);
+  syncStatus();
+}
+async function syncPractice(a){
+  if(!a||a!==account||!a.dirty||a.saving)return;
+  clearTimeout(a.timer);
+  a.saving=true;a.error='';a.failure=0;
+  syncStatus();
+  try{
+    do{
+      // Keep exactly the same write on a retry if the previous acknowledgement was lost.
+      if(!a.pending)a.pending={revision:a.revision,writeId:crypto.randomUUID(),progress:practiceCopy({sessions,selected:sessions.indexOf(db)})};
+      if(!a.pending.progress)throw Error('No se pudo preparar la copia. Exporta tu historial antes de salir.');
+      const result=await accountRequest('save',a.user,a.pending,a.token);
+      if(a!==account)return;
+      a.revision=result.revision;
+      a.pending=null;
+      a.dirty=!!a.changedWhileSaving;
+      a.changedWhileSaving=false;
+    }while(a.dirty);
+  }catch(err){
+    a.error=accountError(err);a.failure=err.status;
+  }finally{
+    a.saving=false;
+    if(a===account)syncStatus();
+  }
+}
+function showPractice(data){
+  sessions=data.sessions;db=sessions[data.selected];
+  target='ante';historyMode=street='all';page=range=0;attempt=null;analyzing=false;showMotion=false;
+  $('modal').close();$('modal').replaceChildren();
+  prepare();syncStatus();
+}
+function loadedPractice(data){
+  if(data.progress===null&&data.revision===0)return {sessions:[fresh()],selected:0};
+  const progress=practiceCopy(data.progress);
+  if(!progress)throw Error('No se pudo leer la copia de la nube. No se modificó tu progreso.');
+  return progress;
+}
+function accountModal(title,body){
+  modal(title,`<div id="account-panel">${body}<p class="bad" role="alert" id="account-message"></p></div>`);
+}
+function openAccount(mode='login'){
+  if(account){
+    const a=account;
+    accountModal('Mi cuenta',`<div class="receipt"><div>Usuario<b>${escapeText(a.user)}</b></div>
+      <div>Práctica<b id="sync-status" role="status"></b></div></div>
+      <p>Tu práctica se guarda automáticamente. Antes de cambiar de dispositivo, espera a que diga «Sincronizado».</p>
+      <p>Si jugaste en otro dispositivo, trae la copia más reciente. Al cerrar o recargar esta página tendrás que volver a usar tu llave.</p>
+      ${idButton('account:sync',a.failure===401?'Verificar mi llave':'Guardar ahora','primary full')}
+      ${idButton('account:load','Traer de la nube','secondary full space')}
+      ${idButton('account:logout','Cerrar sesión','quiet full space')}`);
+    syncStatus();return;
+  }
+  if(!TABLE_ENDPOINT||!['https:','http:'].includes(location.protocol)||!isSecureContext||
+    !window.PublicKeyCredential?.parseCreationOptionsFromJSON||!PublicKeyCredential.parseRequestOptionsFromJSON||
+    !PublicKeyCredential.prototype.toJSON||window.top!==window){
+    accountModal('Cuenta',`<p>Para usar una llave de acceso, abre el sitio web en una ventana propia con un navegador actualizado. Puedes seguir practicando como invitado sin conexión.</p>`);return;
+  }
+  const register=mode==='register';
+  accountModal('Tu cuenta',`<div class="segment">
+    ${idButton('account:login','Iniciar sesión',register?'':'chosen',`aria-pressed="${!register}"`)}
+    ${idButton('account:register','Crear cuenta',register?'chosen':'',`aria-pressed="${register}"`)}</div>
+    <p>${register?'Crea una llave de acceso con el PIN, la huella o el rostro de tu dispositivo. No recibimos esos datos.':'Usa tu llave de acceso para retomar tu práctica. El guardado de invitado no se reemplaza.'}</p>
+    <form id="account-form" data-mode="${mode}">
+      <label for="account-user">Usuario</label>
+      <input id="account-user" name="user" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{2,19}" aria-describedby="user-help">
+      <small id="user-help">De 3 a 20 letras sin acentos, números, guion o guion bajo. Empieza con una letra o número.</small>
+      ${register?`<label class="consent"><input type="checkbox" name="copy">Copiar a mi cuenta las sesiones de práctica de este navegador. El original seguirá disponible como invitado.</label>
+        <p>Guarda tu llave en un gestor que sincronice tus dispositivos. Sin ella no podrás recuperar tu cuenta.</p>`:''}
+      <button class="primary full space" type="submit">${register?'Crear cuenta con llave':'Entrar con mi llave'}</button></form>
+    ${idButton('close','Seguir como invitado','quiet full space')}`);
+  $('account-user').focus();
+}
+async function accountTask(work){
+  const panel=$('account-panel');
+  if(!panel||panel.inert)return;
+  const controller=new AbortController();
+  const cancel=()=>controller.abort();
+  $('modal').addEventListener('close',cancel,{once:true});
+  panel.inert=true;
+  $('account-message').textContent='Un momento…';
+  try{await work(controller.signal);}
+  catch(err){
+    if(!controller.signal.aborted&&panel.isConnected)$('account-message').textContent=accountError(err);
+  }finally{
+    $('modal').removeEventListener('close',cancel);
+    panel.inert=false;
+  }
+}
+function authenticate(form){
+  const user=form?form.elements.user.value.toLowerCase():account.user;
+  const mode=form?form.dataset.mode:'login';
+  accountTask(async signal=>{
+    const copy=form?.elements.copy?.checked?practiceCopy({sessions,selected:sessions.indexOf(db)}):null;
+    if(form?.elements.copy?.checked&&!copy)throw Error('No se pudo copiar el progreso. El guardado de invitado no cambió.');
+    const options=await accountRequest('options',user,{mode});
+    signal.throwIfAborted();
+    const key=mode==='register'
+      ?await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options),signal})
+      :await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options),signal});
+    const data=await accountRequest(mode,user,{challenge:options.challenge,credential:key.toJSON()});
+    signal.throwIfAborted();
+    if(account){
+      account.token=data.token;
+      account.error='';account.failure=0;
+      await syncPractice(account);
+      if(!signal.aborted)openAccount();
+      return;
+    }
+    const practice=copy||loadedPractice(data);
+    account={user,token:data.token,revision:data.revision,dirty:false,guest:{sessions,selected:sessions.indexOf(db),blocked,volatile,warning:$('warning').textContent}};
+    blocked=volatile=false;$('warning').hidden=true;
+    showPractice(practice);
+    if(!data.progress){queueSync();await syncPractice(account);}
+    if(account&&!account.error)flash('Sesión iniciada · '+user);
+  });
+}
+function accountCommand(action){
+  if(anim||connection){flash('Espera a que termine la jugada.');return;}
+  if(!account||!action){openAccount(action);return;}
+  const a=account;
+  if(a.saving){$('account-message').textContent='Se está guardando la práctica. Espera un momento.';return;}
+  if(action==='sync'){
+    if(a.failure===401){authenticate();return;}
+    if(!a.dirty){$('modal').close();flash('Tu práctica ya está guardada.');return;}
+    accountTask(async signal=>{
+      await syncPractice(a);
+      if(!signal.aborted)openAccount();
+    });
+    return;
+  }
+  if(action==='load'&&a.failure===401){authenticate();return;}
+  accountTask(async signal=>{
+    if(a.dirty&&(action==='logout'||action==='load')){
+      if(!a.error)await syncPractice(a);
+      signal.throwIfAborted();
+      if(a.dirty){
+        accountModal('Hay cambios sin guardar',`<p>Al continuar perderás los cambios de esta pestaña que no se han sincronizado. Tu copia en la nube no se modificará. Puedes cancelar y exportar tu historial en formato CSV.</p>
+          ${idButton('account:discard-'+action,action==='load'?'Descartar y traer de la nube':'Descartar y cerrar sesión','fold full')}
+          ${idButton('account','Cancelar','secondary full space')}`);
+        return;
+      }
+    }
+    if(action==='load'||action==='discard-load'){
+      try{
+        const data=await accountRequest('load',a.user,{},a.token);
+        signal.throwIfAborted();
+        const practice=loadedPractice(data);
+        clearTimeout(a.timer);
+        Object.assign(a,{revision:data.revision,dirty:false,pending:null,error:'',failure:0,changedWhileSaving:false});
+        showPractice(practice);flash('Progreso actualizado desde la nube.');
+      }catch(err){
+        if(err.status===401){a.failure=401;a.error=err.message;syncStatus();}
+        throw err;
+      }
+    }else if(action==='logout'||action==='discard-logout'){
+      clearTimeout(a.timer);
+      account=null;
+      blocked=a.guest.blocked;volatile=a.guest.volatile;
+      if(a.guest.warning)warn(a.guest.warning);
+      showPractice(a.guest);
+      try{await accountRequest('logout',a.user,{},a.token);flash('Sesión cerrada. Estás jugando como invitado.');}
+      catch(err){flash(err.status===401?'Sesión cerrada.':'Sesión cerrada aquí. No se pudo confirmar el cierre en el servidor.');}
+    }
+  });
+}
+window.addEventListener('beforeunload',e=>{
+  if(account?.dirty){e.preventDefault();e.returnValue=true;}
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&account?.dirty&&!account.error)syncPractice(account);
+});
+window.addEventListener('online',()=>{if(account?.dirty&&!account.failure)syncPractice(account);});
 const validCode=code=>/^[A-HJ-NP-Z2-9]{10}$/.test(code);
 const inviteCode=()=>new URLSearchParams(location.hash.slice(1)).get('mesa')?.toUpperCase()||'';
-const escapeText=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const seatStore=code=>'uth.seat.'+code;
 let connection=null,room=null,roomError='',lastCode='',draftBet;
 function roomNotice(message){
@@ -1710,6 +1998,7 @@ window.addEventListener('pageshow',e=>{
 function followInvite(){
   const code=inviteCode();
   if(!code||connection)return;
+  if($('account-panel'))$('modal').close();
   tab='amigos';render();
   try{if(validCode(code)&&sessionStorage.getItem(seatStore(code)))connectRoom(code);}
   catch(e){roomNotice('No se pudo leer el acceso de esta pestaña.');}

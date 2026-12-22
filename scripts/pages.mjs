@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 
 const file = new URL('../index.html', import.meta.url);
 function page(endpoint) {
@@ -8,8 +9,12 @@ function page(endpoint) {
   if (html.match(csp)?.length !== 1 || html.match(setting)?.length !== 1) {
     throw Error('Revisa la configuración de la CSP y TABLE_ENDPOINT en index.html.');
   }
-  return html.replace(csp, `connect-src ${endpoint || "'none'"};`)
+  const page = html.replace(csp, `connect-src ${endpoint ? endpoint + ' ' + endpoint.replace(/^ws/, 'http') : "'none'"};`)
     .replace(setting, `const TABLE_ENDPOINT='${endpoint}';`);
+  const code = page.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  if (!code || !/script-src [^;]+;/.test(page)) throw Error('Falta el script de la página o su política.');
+  const hash = createHash('sha256').update(code.replaceAll('\r\n', '\n')).digest('base64');
+  return page.replace(/script-src [^;]+;/, `script-src 'sha256-${hash}';`);
 }
 
 if (process.argv[2] === 'configure') {
