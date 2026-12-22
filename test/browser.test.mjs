@@ -231,6 +231,22 @@ test('inicio, nivel, rachas y cinco repasos sin alterar la práctica del invitad
   assert.equal(await p.isVisible('#room-create'),true);
 });
 
+test('el reto muestra las comunitarias encima de las dos cartas propias en flop y river', async t => {
+  const page = await pages(t), p = await page(390);
+  await p.goto(new URL('../index.html', import.meta.url).href);
+  await click(p, 'challenge');
+  assert.equal(await p.locator('.drill .face').count(), 2);
+  for (const count of [3, 5]) {
+    await click(p, 'try:0');
+    await click(p, 'next-review');
+    const board = p.locator('.board-drill'), player = p.locator('.drill:not(.board-drill)');
+    assert.equal(await board.locator('.face').count(), count);
+    assert.equal(await player.locator('.face').count(), 2);
+    const community = await board.boundingBox(), holeCards = await player.boundingBox();
+    assert.ok(community.y + community.height <= holeCards.y);
+  }
+});
+
 test('la mesa compacta mantiene en pantalla saldo, cartas, análisis y acciones en ambas orientaciones', async t => {
   const page = await pages(t), p = await page(390);
   await p.goto(base);

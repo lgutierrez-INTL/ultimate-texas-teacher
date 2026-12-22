@@ -505,8 +505,8 @@ function practice(a){
   const last=index===items.length-1;
   modal(`${challenge?'Reto':'Repaso'} · ${index+1} de ${items.length}`,`
     <div class="linehead"><b>${stages[s]}</b><span class="good">${attempt.score} de ${items.length} aciertos</span></div>
-    <div class="drill">${h.p.map(c=>face(c)).join('')}</div>
     ${s?`<div class="drill board-drill">${visible(h,s).map(c=>face(c)).join('')}</div>`:''}
+    <div class="drill">${h.p.map(c=>face(c)).join('')}</div>
     ${tried?`<h3 class="${correct(answer)?'good':'bad'}">${correct(answer)?'¡Correcto!':'Error'} · Elegiste ${actionName(a)}</h3>
       ${lesson(answer)}${h.id?`<small>En la mano #${pad(h.id)} elegiste ${actionName(d.a)}.</small>${priorNote(gradedSteps(h).slice(0,s))}`:''}
       ${last?`<div class="review-final" role="status">${challenge?'Reto completado':'Repaso completado'} · ${attempt.score}/${items.length} aciertos</div>`:''}

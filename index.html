@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1017">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2X/cdEeZdy5YID1DK6E3NqcNnH24bOdjhASGcav5sLg='; style-src 'unsafe-inline'; img-src data:; connect-src wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev https://ultimate-texas-teacher.texas-teacher-mx.workers.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NNeV31thVBOU9+XxcQ5dKnEtWY6j3JSmHw1MyM0zBp4='; style-src 'unsafe-inline'; img-src data:; connect-src wss://ultimate-texas-teacher.texas-teacher-mx.workers.dev https://ultimate-texas-teacher.texas-teacher-mx.workers.dev; base-uri 'none'; form-action 'none'">
 <title>Ultimate Texas Teacher</title>
 <style>
 :root{color-scheme:dark;--bg:#0a0f15;--panel:#121b25;--line:#26323f;--muted:#a0afbe;--white:#f3f6f8;--mint:#66e5bc;--gold:#f5ca79;--red:#ff8888;--pad:clamp(18px,3.6vw,66px)}
@@ -1715,8 +1715,8 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin:14px 0}th,td{pad
     const last = index === items.length - 1;
     modal(`${challenge ? "Reto" : "Repaso"} · ${index + 1} de ${items.length}`, `
     <div class="linehead"><b>${stages[s]}</b><span class="good">${attempt.score} de ${items.length} aciertos</span></div>
-    <div class="drill">${h.p.map((c) => face(c)).join("")}</div>
     ${s ? `<div class="drill board-drill">${visible(h, s).map((c) => face(c)).join("")}</div>` : ""}
+    <div class="drill">${h.p.map((c) => face(c)).join("")}</div>
     ${tried ? `<h3 class="${correct(answer) ? "good" : "bad"}">${correct(answer) ? "¡Correcto!" : "Error"} · Elegiste ${actionName(a)}</h3>
       ${lesson(answer)}${h.id ? `<small>En la mano #${pad(h.id)} elegiste ${actionName(d.a)}.</small>${priorNote(gradedSteps(h).slice(0, s))}` : ""}
       ${last ? `<div class="review-final" role="status">${challenge ? "Reto completado" : "Repaso completado"} · ${attempt.score}/${items.length} aciertos</div>` : ""}
